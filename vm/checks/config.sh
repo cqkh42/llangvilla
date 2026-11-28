@@ -119,7 +119,9 @@ tools() {
   (( ${#missing[@]} == 0 )) || { echo "not on the PATH: ${missing[*]}"; return 1; }
 }
 check "command-line tools on the PATH"   tools
-check "git's pager is delta"             bash -c 'git config --get core.pager | grep -q delta'
+# home-manager sets delta per command (pager.diff, .log, .show, .blame), not core.pager.
+# shellcheck disable=SC2016  # expands in the inner bash
+check "git's diff and log pager is delta" bash -c 'for k in pager.diff pager.log; do git config --get "$k" | grep -q delta || { echo "$k: $(git config --get "$k")"; exit 1; }; done'
 check "fastfetch runs"                   fastfetch --pipe
 # Starship warns on stderr about settings it can't parse.
 starship_clean() {
