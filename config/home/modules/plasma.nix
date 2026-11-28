@@ -10,19 +10,22 @@ let
   wallpaper = "/usr/share/wallpapers/${theme.wallpaper.name}/contents/images/${theme.wallpaper.size}.jpg";
 
   # The tray's items (decision 30). Shown: what's used from the bar, each still only
-  # when relevant (media while something plays). Hidden: behind the arrow. Off: the
-  # rest of Plasma 6.8's defaults, which do nothing on this desktop. Brightness &
-  # Color is off because its light/dark switch has nothing to switch (one Global
-  # Theme for both, decision 29); brightness and Night Light are in System Settings.
+  # when relevant (media while something plays). Hidden: behind the arrow, popping
+  # out when they need attention. Off: the rest of Plasma 6.8's defaults, which do
+  # nothing on this desktop. Brightness & Color is off because its light/dark switch
+  # has nothing to switch (one Global Theme for both, decision 29); brightness and
+  # Night Light are in System Settings.
   # Weather is a panel widget of its own, beside the clock.
   trayItems = {
     shown = [
       "org.kde.plasma.notifications"
       "org.kde.plasma.mediacontroller"
       "org.kde.plasma.volume"
-      "org.kde.plasma.networkmanagement"
     ];
     hidden = [
+      # The machine is wired: nothing to watch. It pops out when the connection
+      # needs attention.
+      "org.kde.plasma.networkmanagement"
       "org.kde.plasma.clipboard"
       "org.kde.plasma.devicenotifier"
       "org.kde.plasma.bluetooth"
