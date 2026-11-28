@@ -1,9 +1,10 @@
 ---
 # Installs Colloid dark into /usr/share: Plasma style, window decorations (Mac-style
-# buttons), colour scheme, cursors and the GTK theme, plus a Global Theme of our own
-# that bundles them with Breeze widgets (Colloid's own one switches widgets to
-# Kvantum, which is not used), and the Papirus icons from the Arch repos. Selecting
-# them is the user layer's job (home-manager); the login screen is login_screen's.
+# buttons), colour scheme, cursors, the GTK theme and its Firefox theme, plus a
+# Global Theme of our own that bundles them with Breeze widgets (Colloid's own one
+# switches widgets to Kvantum, which is not used), and the Papirus icons from the
+# Arch repos. Selecting them is the user layer's job (home-manager); the login
+# screen is login_screen's.
 - name: Install what the theme installers need
   community.general.pacman:
     name: [git, sassc]
@@ -144,6 +145,46 @@
     cmd: ./install.sh --dest /usr/share/themes --color dark && touch "{{ theme_stamp_dir }}/colloid-gtk-{{ theme_colloid_gtk_version }}"
     chdir: "{{ theme_src_dir }}/colloid-gtk"
     creates: "{{ theme_stamp_dir }}/colloid-gtk-{{ theme_colloid_gtk_version }}"
+
+# Colloid's Firefox theme (userChrome/userContent CSS, from the GTK checkout) goes to
+# a directory of its own; firefox.nix links the profile's chrome/ to it. It is
+# replaced whole once per pinned GTK commit, so files upstream dropped don't linger.
+- name: Look up which Colloid Firefox theme is installed
+  ansible.builtin.stat:
+    path: "{{ theme_stamp_dir }}/colloid-firefox-{{ theme_colloid_gtk_version }}"
+  register: theme_firefox_stamp
+
+- name: Remove the previous Colloid Firefox theme (the pinned commit changed)
+  ansible.builtin.file:
+    path: "{{ look.firefoxChrome }}"
+    state: absent
+  when: not theme_firefox_stamp.stat.exists
+
+- name: Create the Firefox theme directory
+  ansible.builtin.file:
+    path: "{{ look.firefoxChrome }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Colloid Firefox theme
+  ansible.builtin.copy:
+    src: "{{ theme_src_dir }}/colloid-gtk/src/other/firefox/chrome/"
+    dest: "{{ look.firefoxChrome }}/"
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rwX,go=rX
+
+- name: Record the installed Colloid Firefox theme commit
+  ansible.builtin.copy:
+    dest: "{{ theme_stamp_dir }}/colloid-firefox-{{ theme_colloid_gtk_version }}"
+    content: ""
+    owner: root
+    group: root
+    mode: "0644"
+  when: not theme_firefox_stamp.stat.exists
 
 # A Global Theme (look-and-feel package) of our own: the Colloid parts named in
 # theme.json with Breeze widgets. plasma.nix makes it the current one and Plasma's

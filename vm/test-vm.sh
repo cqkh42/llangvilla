@@ -653,6 +653,7 @@ h = json.load(open(sys.argv[3]))
 v = {
     "PW": sys.argv[2], "KEYBOARD": h["keyboardLayout"], "LNF": t["lookAndFeel"],
     "SCHEME": t["colorScheme"], "ICONS": t["iconTheme"], "GTK": t["gtkTheme"],
+    "FIREFOX_CHROME": t["firefoxChrome"],
     "PLASMA": t["plasmaTheme"], "DECO": t["windowDecoration"].removeprefix("__aurorae__svg__"),
     "CURSOR": t["cursor"]["theme"], "CURSOR_SIZE": str(t["cursor"]["size"]),
     "FONT": t["font"]["family"], "FONT_SIZE": str(t["font"]["size"]),
