@@ -48,7 +48,7 @@ The Mac feel comes mostly from the layout, which plasma-manager sets in `config/
 
 - **Window buttons** on the left. Colloid's decorations already draw them as red, yellow and green circles, so no recolouring.
 - **KRunner** on Meta+Space acts as a Spotlight-style launcher.
-- **Top bar**: the tray shows notifications, media and volume; network (wired, so nothing to watch), clipboard, devices, Bluetooth, keyboard layout and peripheral batteries are behind its arrow. Beside it, the weather for the place in `host.json` (BBC Weather) with the temperature, then the clock, whose calendar shows English bank holidays, moon phases, seasons and week numbers.
+- **Top bar**: the tray shows notifications, media and volume; network (wired, so nothing to watch), clipboard, devices, Bluetooth, keyboard layout and peripheral batteries are behind its arrow. Beside it, the weather for the place in `host.json` (BBC Weather) with the temperature, then the clock (the time only), whose calendar shows the date, English bank holidays, moon phases, seasons and week numbers.
 - **Effects**: the magic lamp (genie) when minimising; blur behind translucent windows and panels.
 - **Login screen**: Plasma Login Manager, one user, no autologin: it opens on that user with the password field ready.
 - **Login splash**: none; Plasma goes straight from the password to the desktop (`plasma.nix`).

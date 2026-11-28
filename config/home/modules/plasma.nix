@@ -200,14 +200,18 @@ in
             '';
           }
           {
-            # Bank holidays (England and Wales, configFile below), moon phases and
-            # seasons in the calendar, with week numbers.
-            digitalClock.calendar = {
-              plugins = [
-                "holidaysevents"
-                "astronomicalevents"
-              ];
-              showWeekNumbers = true;
+            # The time only; the date is in the calendar it opens. Bank holidays
+            # (England and Wales, configFile below), moon phases and seasons in the
+            # calendar, with week numbers.
+            digitalClock = {
+              date.enable = false;
+              calendar = {
+                plugins = [
+                  "holidaysevents"
+                  "astronomicalevents"
+                ];
+                showWeekNumbers = true;
+              };
             };
           }
         ];
