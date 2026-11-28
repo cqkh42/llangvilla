@@ -4,10 +4,15 @@
 # role reinstalls that theme. Check new versions at github.com/vinceliuice.
 theme_colloid_kde_repo: https://github.com/vinceliuice/Colloid-kde
 theme_colloid_kde_version: b768904d10ba9fcb95abfb59538eab100b1fed1e     # main, 2026 (no release since 2022)
-theme_colloid_icons_repo: https://github.com/vinceliuice/Colloid-icon-theme
-theme_colloid_icons_version: e3a8f89fac888af715233f8f8ef0a5b1e350f0dd   # tag 2026-08-10
 theme_colloid_gtk_repo: https://github.com/vinceliuice/Colloid-gtk-theme
 theme_colloid_gtk_version: 6c2dc65865628bda9fdc8157a30cd5eda6fd41f9     # tag 2026-08-08
+
+# Phinger cursors: a release archive, pinned by tag and SHA-256 (upstream publishes
+# no hashes; the upstream check computes it). Change both to upgrade.
+theme_phinger_repo: https://github.com/phisch/phinger-cursors
+theme_phinger_tag: v2.2
+theme_phinger_sha256: 46d4cfc30a38c19cada3339027b5a78f7b0bf74f3220eba7001c4fdd9d5a6e56
+theme_phinger_url: "{{ theme_phinger_repo }}/releases/download/{{ theme_phinger_tag }}/phinger-cursors-variants.tar.bz2"
 
 # Where the sources are checked out, and the stamps that mark an installed version.
 theme_src_dir: /var/lib/llangvilla/src
