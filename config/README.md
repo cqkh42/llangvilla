@@ -2,7 +2,7 @@
 
 Personalises an installed machine: apps, fonts, the Colloid theme, the login screen's look, the avatar and system tweaks. It runs once on first boot through the installer's [first-boot hook](../installer/README.md#first-boot-hook), then again whenever the config changes. No USB stick or reinstall is needed.
 
-It is an Ansible playbook behind a single entrypoint, `apply.sh`. Ansible owns the system; its last role runs Nix home-manager, which owns the user's home: the Plasma layout and settings, GTK, git and the shell. See [User layer](#user-layer).
+It is an Ansible playbook behind a single entrypoint, `apply.sh`. Ansible owns the system; near the end it runs Nix home-manager, which owns the user's home: the Plasma layout and settings, GTK, git, the shell and the terminal. Its last role then makes zsh the login shell. See [User layer](#user-layer).
 
 ## Quick start
 
@@ -74,7 +74,7 @@ config/
 │   ├── home.nix                   settings every user gets
 │   ├── theme.json                 the look: theme names, fonts, wallpaper (read by Nix and Ansible)
 │   ├── host.json                  the machine: login user, keyboard layout, mirror countries (likewise)
-│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, apps.nix (☰ menus), git.nix, shell.nix, notices.nix
+│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, apps.nix (☰ menus), git.nix, shell.nix, terminal.nix, notices.nix
 └── ansible/
     ├── ansible.cfg                inventory = inventory.ini
     ├── inventory.ini              optiplex, ansible_connection=local
@@ -90,7 +90,8 @@ config/
         ├── user_avatar/           user avatar, through AccountsService
         ├── nix/                   Nix from pacman, daemon socket, flakes
         ├── housekeeping/          timers: package cache, Nix cleanup, btrfs scrub; firmware, disk and apply checks
-        └── home_manager/          runs home-manager switch as the user (last role)
+        ├── home_manager/          runs home-manager switch as the user
+        └── login_shell/           zsh from pacman as the login user's shell (after home_manager)
 ```
 
 ## Variables
@@ -134,7 +135,9 @@ nix run path:config/home#home-manager -- switch -b backup --flake path:config/ho
 | `plasma.nix` | Colloid dark (style, colours, icons, cursor, decorations), Breeze widgets, buttons on the left, Inter / JetBrains Mono, top bar (Arch-logo launcher, tray without Brightness & Color, clock), floating dock that moves out of the way, KRunner on Meta+Space, wallpaper on desktop and lock screen |
 | `gtk.nix` | GTK 3/4 theme, icons, cursor and font to match |
 | `apps.nix` | Menu bars off in Dolphin, Kate, Ark and Konsole (☰ menus; Ctrl+M brings one back) |
-| `git.nix`, `shell.nix` | Git behaviour (no identity yet) and bash |
+| `git.nix` | Git behaviour (no identity yet); delta for diffs, logs and blame |
+| `shell.nix` | zsh (config only; the package and login shell are the `login_shell` role's), Starship's prompt, fzf, eza, bat (and man pages), fd, ripgrep, zoxide, fastfetch in new Konsole tabs, shared aliases, `EDITOR`; bash as a fallback |
+| `terminal.nix` | Konsole: the `ColloidDark` colour scheme (Colloid's palette) and the default profile |
 | `notices.nix` | Shows the config's notices (`/etc/motd.d/llangvilla-*`) as desktop notifications at login ([Housekeeping](#housekeeping)) |
 
 What goes where:

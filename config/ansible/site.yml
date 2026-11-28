@@ -44,5 +44,7 @@
       tags: [nix]
     - role: housekeeping   # after nix: its cleanup service uses it
       tags: [housekeeping]
-    - role: home_manager   # last: the user layer builds on everything above
+    - role: home_manager   # the user layer builds on everything above
       tags: [home_manager]
+    - role: login_shell    # after home_manager: switch to zsh once its config is there
+      tags: [login_shell]

@@ -10,6 +10,7 @@
 set -u
 : "${PW:?}" "${KEYBOARD:?}" "${LNF:?}" "${SCHEME:?}" "${ICONS:?}" "${GTK:?}" "${PLASMA:?}" "${DECO:?}"
 : "${CURSOR:?}" "${CURSOR_SIZE:?}" "${FONT:?}" "${FONT_SIZE:?}" "${WP_NAME:?}" "${WP_SIZE:?}"
+: "${MONO_FONT:?}" "${MONO_SIZE:?}"
 USER=${USER:-$(id -un)}   # set by SSH logins, but not guaranteed
 fails=0
 pass() { printf '  \e[32m✔\e[0m %s\n' "$1"; }
@@ -82,4 +83,47 @@ check "GTK 4 settings"                   test -e "$HOME/.config/gtk-4.0/settings
 check "GTK 2 settings"                   test -e "$HOME/.gtkrc-2.0"
 check "notices at desktop login"         grep -q '^Exec=/nix/store/.*llangvilla-notices' "$HOME/.config/autostart/llangvilla-notices.desktop"
 check "no llangvilla notices pending"    bash -c '! ls /etc/motd.d/llangvilla-* 2>/dev/null'
+# login_shell, and the shell (shell.nix) and terminal (terminal.nix)
+login_shell() {
+  local sh
+  sh=$(getent passwd "$USER" | cut -d: -f7)
+  [[ $sh == /usr/bin/zsh ]] || { echo "the login shell is ${sh:-unset}"; return 1; }
+}
+check "login shell is zsh"               login_shell
+check "~/.zshenv points to ~/.config/zsh" grep -q '/.config/zsh/.zshenv' "$HOME/.zshenv"
+check "zsh config parses"                zsh -n "$HOME/.config/zsh/.zshrc"
+# An interactive zsh loads Starship, fzf's keys, zoxide, the aliases and the history file.
+# shellcheck disable=SC2016  # expands in zsh
+zsh_loaded() {
+  local out
+  out=$(TERM=xterm-256color zsh -i -c 'print -r -- "starship=$STARSHIP_SHELL"; bindkey "^R"; alias ls; whence -w z; print -r -- "histfile=$HISTFILE"' 2>&1)
+  grep -qx 'starship=zsh' <<<"$out" && grep -q fzf-history-widget <<<"$out" \
+    && grep -q "ls='\\?eza" <<<"$out" && grep -qx 'z: function' <<<"$out" && grep -qx "histfile=$HOME/.local/state/zsh/history" <<<"$out" \
+    || { echo "$out"; return 1; }
+}
+check "zsh loads Starship, fzf, zoxide, aliases, history" zsh_loaded
+tools() {
+  local t missing=()
+  for t in starship fzf eza bat fd rg zoxide fastfetch delta; do
+    command -v "$t" >/dev/null || missing+=("$t")
+  done
+  (( ${#missing[@]} == 0 )) || { echo "not on the PATH: ${missing[*]}"; return 1; }
+}
+check "command-line tools on the PATH"   tools
+check "git's pager is delta"             bash -c 'git config --get core.pager | grep -q delta'
+check "fastfetch runs"                   fastfetch --pipe
+# Starship warns on stderr about settings it can't parse.
+starship_clean() {
+  local out
+  out=$(TERM=xterm-256color zsh -i -c 'starship prompt >/dev/null' 2>&1 | grep -E 'WARN|ERROR')
+  [[ -z $out ]] || { echo "$out"; return 1; }
+}
+check "Starship config parses"           starship_clean
+konsole=$HOME/.local/share/konsole
+check "Konsole default profile"          grep -qx 'DefaultProfile=Colloid.profile' "$HOME/.config/konsolerc"
+check "Konsole profile: ColloidDark"     grep -qx 'ColorScheme=ColloidDark' "$konsole/Colloid.profile"
+check "Konsole profile: font $MONO_FONT $MONO_SIZE" grep -qx "Font=$MONO_FONT,$MONO_SIZE" "$konsole/Colloid.profile"
+check "Konsole scheme: blurred background" grep -qx 'Blur=true' "$konsole/ColloidDark.colorscheme"
+scheme_blue() { grep -A1 -x '\[Color4\]' "$konsole/ColloidDark.colorscheme" | grep -qx 'Color=60,132,247'; }
+check "Konsole scheme: Colloid blue"     scheme_blue
 exit $fails
