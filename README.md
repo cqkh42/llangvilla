@@ -62,7 +62,7 @@ vm/test-vm.sh boot       # open the VM in a window
 ├── vm/               part 3: the VM test
 ├── docs/             design.md (what it should be), decisions.md (what was decided, and why), maintenance.md (routine tasks, recovery)
 ├── Makefile          every check: make lint, make vm
-└── .github/          CI (lint on every push; VM test on PRs, weekly), Dependabot, upstream check
+└── .github/          CI (lint on every push; VM test on releases, weekly), Dependabot, upstream check
 ```
 
 Each part's README has its own layout: [installer](installer/README.md#how-it-works), [config](config/README.md#layout), [vm](vm/README.md).
@@ -89,7 +89,7 @@ All checks are `make` targets, used by CI too (`.github/workflows/lint.yml`). Th
 | `make lint-yaml`, `make lint-ansible` | yamllint; ansible-lint and a playbook syntax check |
 | `make lint-nix` | `nix flake check` (which builds the home configuration) and nixfmt |
 | `make lint-docs` | Relative links and `#section` anchors in the Markdown files |
-| `make vm`, `make vm-config` | The VM test: everything, or re-apply `config/` to the existing test VM ([vm](vm/README.md)). CI runs it on PRs that touch `installer/`, `config/` or `vm/`, weekly and on demand |
+| `make vm`, `make vm-config` | The VM test: everything, or re-apply `config/` to the existing test VM ([vm](vm/README.md)). CI runs it on every release PR into `main`, weekly and on demand ([releases](docs/maintenance.md#releases)) |
 | `make fmt-nix` | Formats the Nix files (what `lint-nix` checks) |
 
 Install the linters, at the versions CI uses, with `pip install -r .github/lint/requirements.txt`. Dependencies are bumped by Dependabot and a weekly upstream check ([maintenance: dependency bumps](docs/maintenance.md#dependency-bumps)).

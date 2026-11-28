@@ -1,12 +1,12 @@
-# Weekly dependency bumps, one grouped PR per ecosystem.
-# GitHub Actions and the linters merge themselves once lint passes
-# (.github/workflows/dependabot-automerge.yml); a Nix bump gets the VM test on its PR
-# (vm-test.yml) and waits for a person. Colloid and Ventoy aren't covered by
-# Dependabot: .github/workflows/upstream-check.yml opens an issue for those.
+# Weekly dependency bumps, one grouped PR per ecosystem, into develop. They merge
+# themselves once lint passes (.github/workflows/dependabot-automerge.yml); the VM
+# test checks them in the next release to main. Colloid and Ventoy aren't covered
+# by Dependabot: .github/workflows/upstream-check.yml opens an issue for those.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: sunday
@@ -16,6 +16,7 @@ updates:
 
   - package-ecosystem: pip
     directory: /.github/lint
+    target-branch: develop
     schedule:
       interval: weekly
       day: sunday
@@ -26,6 +27,7 @@ updates:
   # nixpkgs, home-manager and plasma-manager in config/home/flake.lock.
   - package-ecosystem: nix
     directory: /config/home
+    target-branch: develop
     schedule:
       interval: weekly
       day: sunday

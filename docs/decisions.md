@@ -92,7 +92,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 15. Dependency bumps: Dependabot wherever it can, an upstream check for the rest
 
-**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31).
+**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31). Since 30 all three merge themselves into `develop`.
 
 **Why:** as little hand-work as possible, with a person's review where a bump changes what the machine runs. Colloid could go to Dependabot only as git submodules, which track branch heads rather than release tags and change how first boot fetches the repo.
 
@@ -118,7 +118,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 20. The VM test runs on pull requests
 
-**Decision:** `vm-test.yml` runs on every PR that touches `installer/`, `config/` or `vm/`, Dependabot's Nix bumps included, as well as weekly and on demand ([#38](https://github.com/cqkh42/llangvilla/issues/38)). Replaces the "start it on the branch" step of 15 for Nix bumps.
+**Decision:** `vm-test.yml` runs on every PR that touches `installer/`, `config/` or `vm/`, Dependabot's Nix bumps included, as well as weekly and on demand ([#38](https://github.com/cqkh42/llangvilla/issues/38)). Replaces the "start it on the branch" step of 15 for Nix bumps. Replaced by 30: it runs on releases.
 
 **Why:** lint was the only automatic check, and every VM run had been started by hand. Twenty minutes on a free runner is cheap next to a broken first boot.
 
@@ -176,3 +176,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the icons are Papirus-Dark (Arch's `papirus-icon-theme`, installed by the `theme` role); the Colloid icon themes are removed, and the Colloid icon repo is kept for the cursors. `plasma.nix` lists the tray's items without `org.kde.plasma.brightness`, and sets the launcher's icon to `/usr/share/pixmaps/archlinux-logo.svg` (from `filesystem`).
 
 **Why:** Colloid's app icons (Files, Firefox, Settings) are pictures on white tiles, and its Dark set reuses the light ones, so the dock stayed light under a dark theme; they are embedded PNGs, so they can't be recoloured. Brightness & Color carries Plasma's light/dark switch, which has nothing to switch between with one Global Theme for both, and Plasma 6.8 has no setting to hide just that row; brightness and Night Light stay in System Settings. Colloid's Plasma style draws the launcher's `start-here-kde` icon as an Apple logo.
+
+## 30. `develop` for work, `main` for releases
+
+**Decision:** every commit on `main` is a release: the machine clones and pulls `main` (unchanged). Work, Dependabot included, goes to `develop` by squash-merged PR once lint passes. A release is a PR from `develop` into `main`, merged as a merge commit, with the VM test as a required check; it runs on every PR into `main` and no longer on PRs into `develop`. Two rulesets enforce it with no bypass. Nix bumps now merge themselves like the others, replacing that part of 15 and 20 ([#39](https://github.com/cqkh42/llangvilla/issues/39)). `main` stays the default branch, as the installer clones it and scheduled workflows run there; PRs have to pick `develop` as their base.
+
+**Why:** merging was inconsistent: the VM test wasn't required, so after twenty minutes' wait PRs were merged with it red or unfinished (#50, with the VM test failing), and once it was required, by an admin bypass, which docs-only PRs needed anyway. Small changes should merge quickly; what the machine runs should be tested as a whole. A `stable` branch that `apply.sh` tracked, fast-forwarded automatically after a green run on `main`, did the same with a new branch, a promote workflow and a change to `apply.sh`; a merge queue is for many people merging at once and would put the twenty minutes on every merge. Merge commits keep `develop` and `main` on one history, so releases never conflict.
