@@ -43,26 +43,13 @@ let
   # Panel Colorizer's settings (its globalSettings, as JSON): only what differs from
   # its defaults, which it merges in. The bar: Colloid's background made invisible,
   # and the window colour at 20% over a blur in its place (at 45% it looked as solid
-  # as Colloid's). Every icon and label, tray ones too: a glow of the accent colour
-  # (a dark shadow doesn't show on a dark bar); on hover, a rounded tint of it too.
-  # A state that is enabled replaces the normal one, so hover repeats the glow.
+  # as Colloid's). Every icon and label, tray ones too: on hover, a rounded tint of
+  # the accent colour. No shadow or glow on them: a dark shadow doesn't show on a
+  # dark bar, and an accent glow looked backlit.
   colorizer =
     let
-      shadow.foreground = {
+      hovered = {
         enabled = true;
-        size = 8;
-        color = {
-          sourceType = 1; # a colour from the colour scheme
-          systemColor = "highlightColor";
-          systemColorSet = "View";
-          alpha = 0.9;
-        };
-      };
-      normal = {
-        enabled = true;
-        inherit shadow;
-      };
-      hovered = normal // {
         backgroundColor = {
           enabled = true;
           sourceType = 1; # a colour from the colour scheme
@@ -98,8 +85,8 @@ let
           alpha = 0.2;
         };
       };
-      widgets = { inherit normal hovered; };
-      trayWidgets = { inherit normal hovered; };
+      widgets = { inherit hovered; };
+      trayWidgets = { inherit hovered; };
     };
 in
 {
@@ -154,8 +141,8 @@ in
 
     panels = [
       # Top bar: launcher on the left; tray, weather and clock on the right. No menus
-      # (apps use their ☰ menus, see apps.nix). Translucent and blurred, with a soft
-      # glow of the accent colour around the icons, by Panel Colorizer (decision 30).
+      # (apps use their ☰ menus, see apps.nix). Translucent and blurred, with
+      # an accent tint behind an icon on hover, by Panel Colorizer (decision 30).
       {
         location = "top";
         height = 28;
