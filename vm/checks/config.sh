@@ -9,7 +9,7 @@
 # No pipefail: checks like `cmd | grep -q` must not fail when grep exits early.
 set -u
 : "${PW:?}" "${KEYBOARD:?}" "${LNF:?}" "${SCHEME:?}" "${ICONS:?}" "${GTK:?}" "${PLASMA:?}" "${DECO:?}"
-: "${CURSOR:?}" "${CURSOR_SIZE:?}" "${FONT:?}" "${FONT_SIZE:?}" "${WP_NAME:?}" "${WP_SIZE:?}"
+: "${CURSOR:?}" "${CURSOR_SIZE:?}" "${FONT:?}" "${FONT_SIZE:?}" "${WP_NAME:?}" "${WP_SIZE:?}" "${FIREFOX_CHROME:?}"
 : "${MONO_FONT:?}" "${MONO_SIZE:?}"
 USER=${USER:-$(id -un)}   # set by SSH logins, but not guaranteed
 fails=0
@@ -54,6 +54,7 @@ check "Global Theme $LNF"                test -f "/usr/share/plasma/look-and-fee
 check "icons $ICONS"                     test -f "/usr/share/icons/$ICONS/index.theme"
 check "cursors $CURSOR"                  test -d "/usr/share/icons/$CURSOR/cursors"
 check "GTK theme $GTK"                   test -d "/usr/share/themes/$GTK/gtk-3.0"
+check "Firefox theme in $FIREFOX_CHROME" test -f "$FIREFOX_CHROME/userChrome.css" -a -f "$FIREFOX_CHROME/Colloid/theme.css"
 # user_avatar
 check "avatar icon"                      test -f "/var/lib/AccountsService/icons/$USER"
 check "avatar entry"                     s grep -qx "Icon=/var/lib/AccountsService/icons/$USER" "/var/lib/AccountsService/users/$USER"
@@ -81,6 +82,10 @@ check "no login splash (ksplashrc)"     grep -qx 'Engine=none' "$HOME/.config/ks
 check "GTK 3 theme $GTK"                 grep -qx "gtk-theme-name=$GTK" "$HOME/.config/gtk-3.0/settings.ini"
 check "GTK 4 settings"                   test -e "$HOME/.config/gtk-4.0/settings.ini"
 check "GTK 2 settings"                   test -e "$HOME/.gtkrc-2.0"
+ff="$HOME/.config/mozilla/firefox"
+check "Firefox profile is the default"   grep -qx "Path=$USER" "$ff/profiles.ini"
+check "Firefox profile uses the theme"   test "$(readlink -f "$ff/$USER/chrome")" = "$(readlink -f "$FIREFOX_CHROME")"
+check "Firefox loads userChrome.css"     grep -q '"toolkit.legacyUserProfileCustomizations.stylesheets", true' "$ff/$USER/user.js"
 check "notices at desktop login"         grep -q '^Exec=/nix/store/.*llangvilla-notices' "$HOME/.config/autostart/llangvilla-notices.desktop"
 check "no llangvilla notices pending"    bash -c '! ls /etc/motd.d/llangvilla-* 2>/dev/null'
 # login_shell, and the shell (shell.nix) and terminal (terminal.nix)

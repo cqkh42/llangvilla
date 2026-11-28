@@ -74,7 +74,7 @@ config/
 │   ├── home.nix                   settings every user gets
 │   ├── theme.json                 the look: theme names, fonts, wallpaper (read by Nix and Ansible)
 │   ├── host.json                  the machine: login user, keyboard layout, mirror countries (likewise)
-│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, apps.nix (☰ menus), git.nix, gh.nix, shell.nix, terminal.nix, notices.nix
+│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, firefox.nix, apps.nix (☰ menus), git.nix, gh.nix, shell.nix, terminal.nix, notices.nix
 └── ansible/
     ├── ansible.cfg                inventory = inventory.ini
     ├── inventory.ini              optiplex, ansible_connection=local
@@ -134,6 +134,7 @@ nix run path:config/home#home-manager -- switch -b backup --flake path:config/ho
 |---|---|
 | `plasma.nix` | Colloid dark (style, colours, icons, cursor, decorations), Breeze widgets, buttons on the left, Inter / JetBrains Mono, top bar (Arch-logo launcher, tray without Brightness & Color, clock), floating dock that moves out of the way, KRunner on Meta+Space, wallpaper on desktop and lock screen |
 | `gtk.nix` | GTK 3/4 theme, icons, cursor and font to match |
+| `firefox.nix` | Firefox's profile (`~/.config/mozilla/firefox/<user>`, named after `host.json`'s user): Colloid's Firefox theme, dark, tabs in the title bar, KDE file dialogs |
 | `apps.nix` | Menu bars off in Dolphin, Kate, Ark and Konsole (☰ menus; Ctrl+M brings one back) |
 | `git.nix` | Git identity (GitHub's noreply address) and behaviour; `~/.config/git/local`, untracked, for anything private; delta for diffs, logs and blame |
 | `gh.nix` | GitHub CLI over HTTPS, and git's credential helper for github.com (sign in once with `gh auth login`) |
@@ -152,7 +153,7 @@ To add something, add a module under `modules/`, import it from `home.nix`, then
 
 ## Themes
 
-The `theme` role installs Colloid dark and the Papirus icons into `/usr/share`, so the login screen, which runs as a system user, can use it as well. Choosing it for your own session is the user layer's job (`config/home/modules/plasma.nix` and `gtk.nix`).
+The `theme` role installs Colloid dark and the Papirus icons into `/usr/share`, so the login screen, which runs as a system user, can use it as well. Choosing it for your own session is the user layer's job (`config/home/modules/plasma.nix`, `gtk.nix` and `firefox.nix`).
 
 | Part | From | Installed as |
 |---|---|---|
@@ -160,6 +161,7 @@ The `theme` role installs Colloid dark and the Papirus icons into `/usr/share`, 
 | Icons | [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (Arch's `papirus-icon-theme`) | `Papirus-Dark` (and `Papirus`, `Papirus-Light`) |
 | Cursors | [Colloid-icon-theme](https://github.com/vinceliuice/Colloid-icon-theme) | `Colloid-cursors`, `Colloid-dark-cursors` |
 | GTK 3/4 theme | [Colloid-gtk-theme](https://github.com/vinceliuice/Colloid-gtk-theme) | `Colloid-Dark` (built with `sassc`) |
+| Firefox theme | Colloid-gtk-theme's `src/other/firefox/chrome` (userChrome CSS) | `/usr/share/llangvilla/firefox-chrome` (`theme.json`'s `firefoxChrome`), linked as the profile's `chrome/` |
 | Global Theme | Ours: the parts above with Breeze widgets, Colloid's previews | `org.llangvilla.colloid-dark` ("Colloid Dark") |
 
 Which installed theme, icons, cursor, fonts and wallpaper are *used* is set in one place, `config/home/theme.json`: the login screen (`login_screen` role) and the desktop and GTK apps (`plasma.nix`, `gtk.nix`) all read it, so they can't drift apart. It lives in `config/home` because the Nix flake can only read files inside its own directory.

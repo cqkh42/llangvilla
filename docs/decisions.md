@@ -183,7 +183,13 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** a fresh machine couldn't commit or push. A token in the repo or on the stick would break 2, so the login can't be automated, and a step that lives only in the docs is easy to miss after an install. The reminders run in the user's session, not as root checks writing to `/etc/motd.d`, because only the session sees the user's keyring and home.
 
-## 31. Konsole, zsh and Starship; one terminal palette
+## 31. Firefox: Colloid's Firefox theme in a declared profile
+
+**Decision:** the `theme` role copies Colloid-gtk's Firefox theme (`src/other/firefox/chrome`, from the pinned GTK commit) to `/usr/share/llangvilla/firefox-chrome` (`theme.json`, `firefoxChrome`). `firefox.nix` declares Firefox's profile, named after the login user (`host.json`), with home-manager (`programs.firefox`, `package = null`: Firefox stays pacman's), links its `chrome/` to that directory, and sets the prefs the theme needs, plus dark mode, tabs in the title bar and KDE's file dialogs.
+
+**Why:** Firefox draws its own toolbars and tabs, so the GTK theme alone left it looking like stock Firefox. The theme has to be in the profile, and a profile Firefox creates itself has a random name and only exists after first launch, after the config's first run; a declared profile is in place before then. The CSS comes from the checkout Ansible already pins, so it can't drift from the GTK theme. On a machine where Firefox already made a profile, home-manager's `profiles.ini` makes the new profile the default; the old one stays on disk (`about:profiles` opens it).
+
+## 32. Konsole, zsh and Starship; one terminal palette
 
 **Decision:** Konsole stays the terminal. zsh is the login user's shell: the package from pacman and the shell set by a `login_shell` role that runs after `home_manager`; home-manager writes its config with no framework (`package = null`). Starship (powerline blocks on two lines), fzf and the other command-line tools (eza, bat, fd, ripgrep, zoxide, fastfetch, delta) come from Nix. The terminal's 16 colours are one Konsole scheme, `ColloidDark`, built only from Colloid's palette, and every tool in the terminal uses the ANSI names. No tmux.
 
