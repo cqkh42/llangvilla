@@ -46,7 +46,7 @@ stale_styles() {
     n=$(zcat -f "$f" | grep -c '\.ColorScheme-Background *{')
     (( n > 1 )) && { echo "$f"; bad=1; }
   done < <(find "/usr/share/plasma/desktoptheme/$PLASMA" -name '*.svg*' -print0)
-  return "$bad"
+  return $bad
 }
 check "Plasma style: one colour stylesheet per SVG" stale_styles
 check "Global Theme $LNF"                test -f "/usr/share/plasma/look-and-feel/$LNF/metadata.json" -a -f "/usr/share/plasma/look-and-feel/$LNF/contents/defaults"
