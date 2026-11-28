@@ -189,19 +189,27 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** Firefox draws its own toolbars and tabs, so the GTK theme alone left it looking like stock Firefox. The theme has to be in the profile, and a profile Firefox creates itself has a random name and only exists after first launch, after the config's first run; a declared profile is in place before then. The CSS comes from the checkout Ansible already pins, so it can't drift from the GTK theme. On a machine where Firefox already made a profile, home-manager's `profiles.ini` makes the new profile the default; the old one stays on disk (`about:profiles` opens it).
 
-## 32. A branch rule on main: the checks must pass; auto-merge
+## 32. A scope rule and session hygiene for Claude
+
+**Decision:** `CLAUDE.md` says what this repo is for (one home PC, weekly changes at most, nothing exposed) and asks for the simplest thing, a reason for each new moving part, and ranked lists with a recommendation on what to skip. It also asks Claude to suggest a fresh session after a PR merges or the topic changes, to say when a session has grown long, and to use subagents for broad read-only sweeps and independent parallel work. There is no hook to enforce it.
+
+**Why:** a review of nine sessions (25–27 November 2026) found that two long sessions made up about 70% of the cost, and that "do all of it" and "anything else?" prompts grew the shell, the VM test and the docs beyond what one PC needs. The prompt that worked best set this context up front. A `UserPromptSubmit` hook that checks the transcript's size was left out: merged PRs, which the rule covers, drove the long sessions, and the transcript's size is a rough stand-in for the context's size.
+
+**Would change if:** sessions still run long without a nudge from Claude; then add the hook.
+
+## 33. A branch rule on main: the checks must pass; auto-merge
 
 **Decision:** a ruleset on `main` requires the Lint jobs (`shellcheck`, `config`, `home`) and the VM test (`vm-install`) to pass before a pull request merges, and the repo allows auto-merge, so a PR can be queued to squash-merge once they pass. Branches don't have to be up to date with `main` first. Repository admins can bypass the rule, so a direct push to `main` still works. The VM test workflow now starts on every pull request, and its `changes` job skips `vm-install` when nothing outside Markdown changed in `installer/`, `config/`, `vm/` or the workflow itself.
 
 **Why:** auto-merge only waits for required checks; with none, GitHub won't queue a PR whose checks are still running. A required check from a workflow filtered out by `paths` never reports, so a docs-only PR would wait forever; a skipped job counts as passed. The Dependabot follow-up merges through the API when Lint passes, which now also needs `vm-install`'s skip to have reported; the `changes` job takes seconds and Lint about a minute.
 
-## 33. The top bar: Papirus tray icons, a trimmed tray, Panel Colorizer
+## 34. The top bar: Papirus tray icons, a trimmed tray, Panel Colorizer
 
 **Decision:** the `theme` role no longer copies Colloid's Plasma style icons, so the tray draws Papirus-Dark's. `plasma.nix` keeps notifications, media and volume in the tray, puts network (the machine is wired), clipboard, devices, Bluetooth, keyboard layout and battery behind its arrow, and turns the rest of Plasma 6.8's defaults off. The weather (BBC Weather, the place in `host.json`, in °C and mph) is a panel widget beside the clock, not a tray item; its place is written after its provider, or it asks for a location until Plasma restarts. A new `plasma_widgets` role builds [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer) and its C++ plugin from a pinned release into `/usr`. `plasma.nix` puts it, hidden, on the top bar, with settings for a bar 20% opaque over a blur, and an accent tint behind an icon on hover (no icon shadow or glow: a dark shadow doesn't show on the dark bar, and an accent glow looked backlit). It also sets the magic lamp, a 100-entry clipboard, and English bank holidays, moon phases and week numbers in the clock's calendar. The upstream check watches Panel Colorizer's releases.
 
 **Why:** the tray looked flat because Colloid's style icons (thin line drawings) win over the icon theme. It also showed about fifteen items, most of them useless on a desktop with no battery, camera or input methods. The weather item had no place, so it showed nothing, and plasma-manager can't configure tray items (the tray is a containment of its own), so it moved beside the clock. Panel Colorizer is the most used and most actively maintained widget for this look, and the blur needs its plugin. The plugin is built against Arch's Qt, like everything Plasma loads (3), not taken from Nix, and is rebuilt whenever Qt, Plasma or LayerShellQt change version, since upstream warns a stale build can crash Plasma. The panel's script adds the widget instead of listing it among the panel's widgets: plasma-manager installs Nixpkgs' build of any widget listed there, and Plasma loaded that one instead (the VM caught it). Its own Panel Colorizer module writes an older version's settings anyway. KDE Control Station was considered and set aside: it adds a second place for the same controls and doesn't replace the tray.
 
-## 34. Phinger cursors
+## 35. Phinger cursors
 
 **Decision:** the cursor is Phinger light (`phinger-cursors-light`, white), 24 px, set in `theme.json`. The `theme` role downloads Phinger's release archive, pinned by tag and SHA-256 in its defaults, and unpacks only that variant into `/usr/share/icons`. The Colloid cursors and the checkout of the Colloid icon repo, kept only for them since decision 29, are removed. The upstream check watches Phinger's releases and computes the new archive's SHA-256.
 

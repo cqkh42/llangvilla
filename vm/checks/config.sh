@@ -49,7 +49,7 @@ stale_styles() {
   return "$bad"
 }
 check "Plasma style: one colour stylesheet per SVG" stale_styles
-# Colloid's style icons are left out, so the tray draws Papirus's (decision 33).
+# Colloid's style icons are left out, so the tray draws Papirus's (decision 34).
 check "Plasma style: no icons of its own (tray uses $ICONS)" test ! -e "/usr/share/plasma/desktoptheme/$PLASMA/icons"
 check "Global Theme $LNF"                test -f "/usr/share/plasma/look-and-feel/$LNF/metadata.json" -a -f "/usr/share/plasma/look-and-feel/$LNF/contents/defaults"
 check "icons $ICONS"                     test -f "/usr/share/icons/$ICONS/index.theme"
