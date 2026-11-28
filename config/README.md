@@ -74,7 +74,7 @@ config/
 │   ├── home.nix                   settings every user gets
 │   ├── theme.json                 the look: theme names, fonts, wallpaper (read by Nix and Ansible)
 │   ├── host.json                  the machine: login user, keyboard layout, mirror countries (likewise)
-│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, apps.nix (☰ menus), git.nix, shell.nix, terminal.nix, notices.nix
+│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, apps.nix (☰ menus), git.nix, gh.nix, shell.nix, terminal.nix, notices.nix
 └── ansible/
     ├── ansible.cfg                inventory = inventory.ini
     ├── inventory.ini              optiplex, ansible_connection=local
@@ -135,10 +135,11 @@ nix run path:config/home#home-manager -- switch -b backup --flake path:config/ho
 | `plasma.nix` | Colloid dark (style, colours, icons, cursor, decorations), Breeze widgets, buttons on the left, Inter / JetBrains Mono, top bar (Arch-logo launcher, tray without Brightness & Color, clock), floating dock that moves out of the way, KRunner on Meta+Space, wallpaper on desktop and lock screen |
 | `gtk.nix` | GTK 3/4 theme, icons, cursor and font to match |
 | `apps.nix` | Menu bars off in Dolphin, Kate, Ark and Konsole (☰ menus; Ctrl+M brings one back) |
-| `git.nix` | Git behaviour (no identity yet); delta for diffs, logs and blame |
+| `git.nix` | Git identity (GitHub's noreply address) and behaviour; `~/.config/git/local`, untracked, for anything private; delta for diffs, logs and blame |
+| `gh.nix` | GitHub CLI over HTTPS, and git's credential helper for github.com (sign in once with `gh auth login`) |
 | `shell.nix` | zsh (config only; the package and login shell are the `login_shell` role's), Starship's prompt, fzf, eza, bat (and man pages), fd, ripgrep, zoxide, fastfetch in new Konsole tabs, shared aliases, `EDITOR`; bash as a fallback |
 | `terminal.nix` | Konsole: the `ColloidDark` colour scheme (Colloid's palette) and the default profile |
-| `notices.nix` | Shows the config's notices (`/etc/motd.d/llangvilla-*`) as desktop notifications at login ([Housekeeping](#housekeeping)) |
+| `notices.nix` | Shows the config's notices (`/etc/motd.d/llangvilla-*`) and setup reminders (not signed in to GitHub) as desktop notifications at login ([Housekeeping](#housekeeping)) |
 
 What goes where:
 
@@ -224,6 +225,8 @@ Timers from the `housekeeping` role; nothing runs during an apply.
 | `llangvilla-apply-reminder.timer` | Daily | Whether the last successful upgrade by `apply.sh` is older than `housekeeping_apply_max_days` (14) |
 
 The checks never fail their unit. When they find something, they write a **notice**: a file in `/etc/motd.d/llangvilla-*`, which the login message shows over SSH and on the text console. At each desktop login, `config/home/modules/notices.nix` shows every notice as a notification that stays until dismissed (so does the installer's first-boot failure notice). A clean check removes its notice.
+
+The same login script also shows **setup reminders**: one-time steps only the user can do, checked in the session because only it sees the user's keyring and home. Today there is one: not signed in to GitHub (`gh auth login`). Each check works offline, so a machine without network shows no false alarm, and a reminder stops once the step is done. Add one in `notices.nix`, with a line for it in the VM test's login step.
 
 Run one now with e.g. `sudo systemctl start llangvilla-disk-check.service`; its output is in `journalctl -u llangvilla-disk-check.service`. The checks are scripts in `roles/housekeeping/files/`, listed in `housekeeping_checks`; add one there to add a check.
 
