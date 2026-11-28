@@ -653,6 +653,7 @@ h = json.load(open(sys.argv[3]))
 v = {
     "PW": sys.argv[2], "KEYBOARD": h["keyboardLayout"], "LNF": t["lookAndFeel"],
     "SCHEME": t["colorScheme"], "ICONS": t["iconTheme"], "GTK": t["gtkTheme"],
+    "FIREFOX_CHROME": t["firefoxChrome"],
     "PLASMA": t["plasmaTheme"], "DECO": t["windowDecoration"].removeprefix("__aurorae__svg__"),
     "CURSOR": t["cursor"]["theme"], "CURSOR_SIZE": str(t["cursor"]["size"]),
     "FONT": t["font"]["family"], "FONT_SIZE": str(t["font"]["size"]),
@@ -749,6 +750,10 @@ SH
   grep -qx 'shown llangvilla-vmtest' <<<"$out" \
     || { printf '%s\n' "${out:-nothing logged}" >&2; die "The test notice was not shown at login (notices.nix; journal above)."; }
   ok "The pending notice was shown as a desktop notification (screenshot: desktop-after-login)"
+  # The VM user never signs in to GitHub, so the setup reminder must show.
+  grep -qx 'shown setup-gh' <<<"$out" \
+    || { printf '%s\n' "${out:-nothing logged}" >&2; die "The GitHub sign-in reminder was not shown at login (notices.nix; journal above)."; }
+  ok "The GitHub sign-in reminder was shown"
 
   for f in "${gtk_files[@]}"; do
     ssh "${S[@]}" "$vm_user@127.0.0.1" test -L "$f" || replaced+=("$f")
