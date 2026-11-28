@@ -1,4 +1,4 @@
-# Firefox in Colloid dark (docs/decisions.md, 30). Firefox itself is pacman's; this
+# Firefox in Colloid dark (docs/decisions.md, 31). Firefox itself is pacman's; this
 # declares its profile so the theme is in place before Firefox first runs. The
 # profile's chrome/ links to Colloid's Firefox theme, which Ansible installs at
 # theme.json's firefoxChrome (the theme role), so the CSS follows the pinned commit.
