@@ -197,7 +197,25 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Would change if:** sessions still run long without a nudge from Claude; then add the hook.
 
-## 33. Konsole, zsh and Starship; one terminal palette
+## 33. A branch rule on main: the checks must pass; auto-merge
+
+**Decision:** a ruleset on `main` requires the Lint jobs (`shellcheck`, `config`, `home`) and the VM test (`vm-install`) to pass before a pull request merges, and the repo allows auto-merge, so a PR can be queued to squash-merge once they pass. Branches don't have to be up to date with `main` first. Repository admins can bypass the rule, so a direct push to `main` still works. The VM test workflow now starts on every pull request, and its `changes` job skips `vm-install` when nothing outside Markdown changed in `installer/`, `config/`, `vm/` or the workflow itself.
+
+**Why:** auto-merge only waits for required checks; with none, GitHub won't queue a PR whose checks are still running. A required check from a workflow filtered out by `paths` never reports, so a docs-only PR would wait forever; a skipped job counts as passed. The Dependabot follow-up merges through the API when Lint passes, which now also needs `vm-install`'s skip to have reported; the `changes` job takes seconds and Lint about a minute.
+
+## 34. The top bar: Papirus tray icons, a trimmed tray, Panel Colorizer
+
+**Decision:** the `theme` role no longer copies Colloid's Plasma style icons, so the tray draws Papirus-Dark's. `plasma.nix` keeps notifications, media and volume in the tray, puts network (the machine is wired), clipboard, devices, Bluetooth, keyboard layout and battery behind its arrow, and turns the rest of Plasma 6.8's defaults off. The weather (BBC Weather, the place in `host.json`, in °C and mph) is a panel widget beside the clock, not a tray item; its place is written after its provider, or it asks for a location until Plasma restarts. A new `plasma_widgets` role builds [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer) and its C++ plugin from a pinned release into `/usr`. `plasma.nix` puts it, hidden, on the top bar, with settings for a bar 20% opaque over a blur, and an accent tint behind an icon on hover (no icon shadow or glow: a dark shadow doesn't show on the dark bar, and an accent glow looked backlit). It also sets the magic lamp, a 100-entry clipboard, and English bank holidays, moon phases and week numbers in the clock's calendar. The upstream check watches Panel Colorizer's releases.
+
+**Why:** the tray looked flat because Colloid's style icons (thin line drawings) win over the icon theme. It also showed about fifteen items, most of them useless on a desktop with no battery, camera or input methods. The weather item had no place, so it showed nothing, and plasma-manager can't configure tray items (the tray is a containment of its own), so it moved beside the clock. Panel Colorizer is the most used and most actively maintained widget for this look, and the blur needs its plugin. The plugin is built against Arch's Qt, like everything Plasma loads (3), not taken from Nix, and is rebuilt whenever Qt, Plasma or LayerShellQt change version, since upstream warns a stale build can crash Plasma. The panel's script adds the widget instead of listing it among the panel's widgets: plasma-manager installs Nixpkgs' build of any widget listed there, and Plasma loaded that one instead (the VM caught it). Its own Panel Colorizer module writes an older version's settings anyway. KDE Control Station was considered and set aside: it adds a second place for the same controls and doesn't replace the tray.
+
+## 35. Phinger cursors
+
+**Decision:** the cursor is Phinger light (`phinger-cursors-light`, white), 24 px, set in `theme.json`. The `theme` role downloads Phinger's release archive, pinned by tag and SHA-256 in its defaults, and unpacks only that variant into `/usr/share/icons`. The Colloid cursors and the checkout of the Colloid icon repo, kept only for them since decision 29, are removed. The upstream check watches Phinger's releases and computes the new archive's SHA-256.
+
+**Why:** the Colloid cursor's flat-cut shapes weren't liked; Phinger was picked from a side-by-side of Colloid, Breeze, Bibata and Phinger. Phinger isn't in the Arch repos, and its repo holds only the SVGs (building needs its own toolchain), so the release archive is used; upstream publishes no hashes, so the pin carries one. White, like the Colloid cursor it replaces, stands out on the dark desktop.
+
+## 36. Konsole, zsh and Starship; one terminal palette
 
 **Decision:** Konsole stays the terminal. zsh is the login user's shell: the package from pacman and the shell set by a `login_shell` role that runs after `home_manager`; home-manager writes its config with no framework (`package = null`). Starship (powerline blocks on two lines), fzf and the other command-line tools (eza, bat, fd, ripgrep, zoxide, fastfetch, delta) come from Nix. The terminal's 16 colours are one Konsole scheme, `ColloidDark`, built only from Colloid's palette, and every tool in the terminal uses the ANSI names. No tmux.
 
