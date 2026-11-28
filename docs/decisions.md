@@ -176,3 +176,11 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the icons are Papirus-Dark (Arch's `papirus-icon-theme`, installed by the `theme` role); the Colloid icon themes are removed, and the Colloid icon repo is kept for the cursors. `plasma.nix` lists the tray's items without `org.kde.plasma.brightness`, and sets the launcher's icon to `/usr/share/pixmaps/archlinux-logo.svg` (from `filesystem`).
 
 **Why:** Colloid's app icons (Files, Firefox, Settings) are pictures on white tiles, and its Dark set reuses the light ones, so the dock stayed light under a dark theme; they are embedded PNGs, so they can't be recoloured. Brightness & Color carries Plasma's light/dark switch, which has nothing to switch between with one Global Theme for both, and Plasma 6.8 has no setting to hide just that row; brightness and Night Light stay in System Settings. Colloid's Plasma style draws the launcher's `start-here-kde` icon as an Apple logo.
+
+## 30. A scope rule and session hygiene for Claude
+
+**Decision:** `CLAUDE.md` says what this repo is for (one home PC, weekly changes at most, nothing exposed) and asks for the simplest thing, a reason for each new moving part, and ranked lists with a recommendation on what to skip. It also asks Claude to suggest a fresh session after a PR merges or the topic changes, to say when a session has grown long, and to use subagents for broad read-only sweeps and independent parallel work. There is no hook to enforce it.
+
+**Why:** a review of nine sessions (25–27 November 2026) found that two long sessions made up about 70% of the cost, and that "do all of it" and "anything else?" prompts grew the shell, the VM test and the docs beyond what one PC needs. The prompt that worked best set this context up front. A `UserPromptSubmit` hook that checks the transcript's size was left out: merged PRs, which the rule covers, drove the long sessions, and the transcript's size is a rough stand-in for the context's size.
+
+**Would change if:** sessions still run long without a nudge from Claude; then add the hook.
