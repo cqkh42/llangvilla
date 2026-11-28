@@ -7,14 +7,12 @@ name: VM install test
 # runs (Dependabot's flake.lock bumps included; Markdown-only changes are not), weekly
 # because Arch is a rolling release and can break the installer without any commit
 # here, and on demand from the Actions tab.
+# The workflow starts on every pull request, and the `changes` job skips the test when
+# none of those paths changed: vm-install is a required check on main (decision 32),
+# and a skipped job passes one, where a workflow filtered out by `paths` would leave
+# it waiting forever.
 on:
   pull_request:
-    paths:
-      - installer/**
-      - config/**
-      - vm/**
-      - .github/workflows/vm-test.yml
-      - "!**.md"   # docs-only changes don't change what the machine runs
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"   # Mondays 03:23 UTC
@@ -27,7 +25,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      machine: ${{ steps.diff.outputs.machine }}
+    steps:
+      - name: Checkout repo
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Weekly and on-demand runs always test; a pull request only when it changes
+      # installer/, config/, vm/ or this workflow, other than Markdown.
+      - name: Does it change what the machine runs?
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ $GITHUB_EVENT_NAME != pull_request ]]; then
+            echo "machine=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$BASE...$HEAD" \
+            | grep -E '^(installer|config|vm)/|^\.github/workflows/vm-test\.yml$' \
+            | grep -v '\.md$' || true)
+          printf '%s\n' "${changed:-(none)}"
+          echo "machine=$([[ -n $changed ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   vm-install:
+    needs: changes
+    if: needs.changes.outputs.machine == 'true'
     runs-on: ubuntu-24.04
     # Each step has its own limit (install 30 min, first boot 25, every SSH command 5
     # unless set longer), so a hang fails in minutes; this only backs them up.

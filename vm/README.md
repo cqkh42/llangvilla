@@ -143,7 +143,7 @@ All under `~/.cache/llangvilla/vm/`:
 
 ## CI
 
-`.github/workflows/vm-test.yml` builds the ISO and runs `vm/test-vm.sh all` on a GitHub runner with KVM. It runs on every pull request that touches `installer/`, `config/` or `vm/` (Dependabot's Nix bumps included; not when only Markdown files change), every Monday to catch breakage from Arch's rolling updates, and on demand: Actions tab → **VM install test**. Every run includes the real first-boot hook on the branch being tested. Installer logs are uploaded as an artifact.
+`.github/workflows/vm-test.yml` builds the ISO and runs `vm/test-vm.sh all` on a GitHub runner with KVM. It runs on every pull request that touches `installer/`, `config/` or `vm/` (Dependabot's Nix bumps included; not when only Markdown files change), every Monday to catch breakage from Arch's rolling updates, and on demand: Actions tab → **VM install test**. Every run includes the real first-boot hook on the branch being tested. Installer logs are uploaded as an artifact. The workflow starts on every pull request and skips the test itself when none of those paths changed, because `vm-install` is a required check on `main` ([decision 32](../docs/decisions.md#32-a-branch-rule-on-main-the-checks-must-pass-auto-merge)).
 
 ## Troubleshooting
 
