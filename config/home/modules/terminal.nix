@@ -11,41 +11,55 @@ let
   # The window colour of ColloidDark.colors (grey-700) and its text colour.
   background = "2c2c2c";
   foreground = "dedede";
-  # ANSI 0–7: [ normal bright ].
-  colours = [
-    [ background "727272" ] # black: the background, grey-500 (dim text, autosuggestions)
-    [ "e53935" "f44336" ] # red
-    [ "4caf50" "66bb6a" ] # green
-    [ "fbc02d" "ffd600" ] # yellow
-    [ "3c84f7" "5b9bf8" ] # blue (the bright one is Plasma's accent)
-    [ "ab47bc" "ba68c8" ] # magenta: Colloid's purple
-    [ "009688" "4db6ac" ] # cyan: Colloid's teal
-    [ "dddddd" "ffffff" ] # white: grey-200, white
+  # ANSI 0–7, normal: each hue's dark shade.
+  normal = [
+    background # black: the background
+    "e53935" # red
+    "4caf50" # green
+    "fbc02d" # yellow
+    "3c84f7" # blue
+    "ab47bc" # magenta: Colloid's purple
+    "009688" # cyan: Colloid's teal
+    "dddddd" # white: grey-200
+  ];
+  # ANSI 0–7, bright: each hue's light shade.
+  bright = [
+    "727272" # black: grey-500 (dim text, autosuggestions)
+    "f44336" # red
+    "66bb6a" # green
+    "ffd600" # yellow
+    "5b9bf8" # blue: Plasma's accent
+    "ba68c8" # magenta
+    "4db6ac" # cyan
+    "ffffff" # white
   ];
 
-  channels = hex: map (i: lib.fromHexString (builtins.substring i 2 hex)) [ 0 2 4 ];
+  channels = hex: lib.genList (i: lib.fromHexString (builtins.substring (2 * i) 2 hex)) 3;
   rgb = hex: lib.concatMapStringsSep "," toString (channels hex);
   # Konsole's faint (dim) shade: 60 % of the colour over the background.
-  faint =
-    hex:
-    lib.concatStringsSep "," (
-      lib.zipListsWith (c: b: toString ((6 * c + 4 * b + 5) / 10)) (channels hex) (channels background)
-    );
+  mix = c: b: toString ((6 * c + 4 * b + 5) / 10);
+  bg = channels background;
+  faint = hex: lib.concatStringsSep "," (lib.zipListsWith mix (channels hex) bg);
 
-  ansi = lib.foldl' lib.recursiveUpdate { } (
-    lib.imap0 (i: pair: {
-      "Color${toString i}".Color = rgb (builtins.elemAt pair 0);
-      "Color${toString i}Faint".Color = faint (builtins.elemAt pair 0);
-      "Color${toString i}Intense".Color = rgb (builtins.elemAt pair 1);
-    }) colours
-  );
+  ansiColour =
+    i:
+    let
+      n = "Color${toString i}";
+      colour = builtins.elemAt normal i;
+    in
+    {
+      ${n}.Color = rgb colour;
+      "${n}Faint".Color = faint colour;
+      "${n}Intense".Color = rgb (builtins.elemAt bright i);
+    };
+  ansi = lib.mergeAttrsList (lib.genList ansiColour 8);
 in
 {
   programs.konsole = {
     enable = true;
     defaultProfile = "Colloid";
 
-    customColorSchemes.ColloidDark = ansi // {
+    customColorSchemes.ColloidDark = lib.recursiveUpdate ansi {
       General = {
         Description = "Colloid Dark";
         # Slightly see-through, with Plasma's blur behind it, like the top bar.

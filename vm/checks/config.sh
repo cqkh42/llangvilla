@@ -47,7 +47,7 @@ stale_styles() {
     n=$(zcat -f "$f" | grep -c '\.ColorScheme-Background *{')
     (( n > 1 )) && { echo "$f"; bad=1; }
   done < <(find "/usr/share/plasma/desktoptheme/$PLASMA" -name '*.svg*' -print0)
-  return $bad
+  return "$bad"
 }
 check "Plasma style: one colour stylesheet per SVG" stale_styles
 check "Global Theme $LNF"                test -f "/usr/share/plasma/look-and-feel/$LNF/metadata.json" -a -f "/usr/share/plasma/look-and-feel/$LNF/contents/defaults"
@@ -90,16 +90,20 @@ login_shell() {
   [[ $sh == /usr/bin/zsh ]] || { echo "the login shell is ${sh:-unset}"; return 1; }
 }
 check "login shell is zsh"               login_shell
-check "~/.zshenv points to ~/.config/zsh" grep -q '/.config/zsh/.zshenv' "$HOME/.zshenv"
+check "zsh: .zshenv points to ~/.config/zsh" grep -q '/.config/zsh/.zshenv' "$HOME/.zshenv"
 check "zsh config parses"                zsh -n "$HOME/.config/zsh/.zshrc"
 # An interactive zsh loads Starship, fzf's keys, zoxide, the aliases and the history file.
 # shellcheck disable=SC2016  # expands in zsh
 zsh_loaded() {
   local out
   out=$(TERM=xterm-256color zsh -i -c 'print -r -- "starship=$STARSHIP_SHELL"; bindkey "^R"; alias ls; whence -w z; print -r -- "histfile=$HISTFILE"' 2>&1)
-  grep -qx 'starship=zsh' <<<"$out" && grep -q fzf-history-widget <<<"$out" \
-    && grep -q "ls='\\?eza" <<<"$out" && grep -qx 'z: function' <<<"$out" && grep -qx "histfile=$HOME/.local/state/zsh/history" <<<"$out" \
-    || { echo "$out"; return 1; }
+  if grep -qx 'starship=zsh' <<<"$out" && grep -q fzf-history-widget <<<"$out" \
+    && grep -q "ls='\\?eza" <<<"$out" && grep -qx 'z: function' <<<"$out" \
+    && grep -qx "histfile=$HOME/.local/state/zsh/history" <<<"$out"; then
+    return 0
+  fi
+  echo "$out"
+  return 1
 }
 check "zsh loads Starship, fzf, zoxide, aliases, history" zsh_loaded
 tools() {
