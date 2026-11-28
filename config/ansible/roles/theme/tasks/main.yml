@@ -155,7 +155,7 @@
         src: "{{ theme_src_dir }}/phinger-cursors-{{ theme_phinger_tag }}.tar.bz2"
         dest: /usr/share/icons
         remote_src: true
-        include: [phinger-cursors-light]
+        include: [./phinger-cursors-light]   # the archive's paths start with ./
         owner: root
         group: root
 
