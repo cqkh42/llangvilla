@@ -42,19 +42,20 @@ let
 
   # Panel Colorizer's settings (its globalSettings, as JSON): only what differs from
   # its defaults, which it merges in. The bar: Colloid's background made invisible,
-  # and the window colour at 45% over a blur in its place. Every icon and label,
-  # tray ones too: a soft dark shadow; on hover, a rounded tint of the accent colour.
-  # A state that is enabled replaces the normal one, so hover repeats the shadow.
+  # and the window colour at 20% over a blur in its place (at 45% it looked as solid
+  # as Colloid's). Every icon and label, tray ones too: a glow of the accent colour
+  # (a dark shadow doesn't show on a dark bar); on hover, a rounded tint of it too.
+  # A state that is enabled replaces the normal one, so hover repeats the glow.
   colorizer =
     let
       shadow.foreground = {
         enabled = true;
-        size = 4;
-        yOffset = 1;
+        size = 8;
         color = {
-          sourceType = 0; # a custom colour
-          custom = "#000000";
-          alpha = 0.6;
+          sourceType = 1; # a colour from the colour scheme
+          systemColor = "highlightColor";
+          systemColorSet = "View";
+          alpha = 0.9;
         };
       };
       normal = {
@@ -94,7 +95,7 @@ let
           sourceType = 1;
           systemColor = "backgroundColor";
           systemColorSet = "Window";
-          alpha = 0.45;
+          alpha = 0.2;
         };
       };
       widgets = { inherit normal hovered; };
@@ -154,7 +155,7 @@ in
     panels = [
       # Top bar: launcher on the left; tray, weather and clock on the right. No menus
       # (apps use their ☰ menus, see apps.nix). Translucent and blurred, with a soft
-      # shadow under the icons, by Panel Colorizer (decision 30).
+      # glow of the accent colour around the icons, by Panel Colorizer (decision 30).
       {
         location = "top";
         height = 28;

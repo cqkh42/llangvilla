@@ -42,7 +42,7 @@ The Mac feel comes mostly from the layout, which plasma-manager sets in `config/
 | Icons | Papirus-Dark (flat, made for dark backgrounds; Colloid's app icons sit on white tiles) | `theme` | `plasma.nix`, `gtk.nix`; the login screen by `login_screen` |
 | Cursor | Colloid dark, 24 px, one theme everywhere | `theme` | `plasma.nix`, `gtk.nix`; the login screen by `login_screen` |
 | Fonts | Inter (interface), JetBrains Mono Nerd Font (monospace) | `packages` | `plasma.nix`, `gtk.nix` |
-| Top bar | Translucent over a blur, soft shadows under its icons, an accent tint on hover: Panel Colorizer | `plasma_widgets` | `plasma.nix` |
+| Top bar | See-through over a blur, an accent glow around its icons and an accent tint on hover: Panel Colorizer | `plasma_widgets` | `plasma.nix` |
 | Tray icons | Papirus's, not the Plasma style's (Colloid's thin line icons are left out) | `theme` | `theme` (`install-plasma-style.py`) |
 | Wallpaper | A lofi seafront at dusk (pier, moored boats, a cat), drawn as an SVG (`config/assets/seafront.svg`) and rendered at 3840×2160 | `login_screen` | `plasma.nix`: desktop and lock screen; `login_screen`: login screen |
 
