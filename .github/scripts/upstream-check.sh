@@ -55,23 +55,22 @@ if [[ -n $kde_head && $kde_head != "$kde_pin" ]]; then
 fi
 
 # ---- Colloid GTK theme: the newest release tag (dated, so they sort)
-for part in gtk; do
-  repo=$(var "theme_colloid_${part}_repo") pin=$(var "theme_colloid_${part}_version")
-  tags=$(git ls-remote --tags "$repo")
-  latest=$(sed -n 's|.*refs/tags/\([^^]*\)$|\1|p' <<<"$tags" | sort -V | tail -n1)
-  [[ -n $latest ]] || continue
+repo=$(var theme_colloid_gtk_repo) pin=$(var theme_colloid_gtk_version)
+tags=$(git ls-remote --tags "$repo")
+latest=$(sed -n 's|.*refs/tags/\([^^]*\)$|\1|p' <<<"$tags" | sort -V | tail -n1)
+if [[ -n $latest ]]; then
   # An annotated tag's commit is on its peeled ^{} line.
   commit=$(awk -v t="refs/tags/$latest^{}" '$2 == t {print $1}' <<<"$tags")
   [[ -n $commit ]] || commit=$(awk -v t="refs/tags/$latest" '$2 == t {print $1}' <<<"$tags")
   if [[ $commit != "$pin" ]]; then
-    report "Upstream: Colloid $part has a new release" "A newer release tag than the pinned commit: **$latest**.
+    report "Upstream: Colloid gtk has a new release" "A newer release tag than the pinned commit: **$latest**.
 
 - Release: $repo/releases/tag/$latest (changes: $repo/compare/$pin...$commit)
 - To upgrade, set in \`config/ansible/roles/theme/defaults/main.yml\`:
-  \`theme_colloid_${part}_version: $commit   # tag $latest\`
+  \`theme_colloid_gtk_version: $commit   # tag $latest\`
 - Then run the VM test before merging."
   fi
-done
+fi
 
 # ---- Phinger cursors: the newest release tag (vX.Y), with its archive's SHA-256
 repo=$(var theme_phinger_repo) pin=$(var theme_phinger_tag)
