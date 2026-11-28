@@ -134,7 +134,9 @@ nix run path:config/home#home-manager -- switch -b backup --flake path:config/ho
 | `plasma.nix` | Colloid dark (style, colours, icons, cursor, decorations), Breeze widgets, buttons on the left, Inter / JetBrains Mono, top bar (Arch-logo launcher, tray without Brightness & Color, clock), floating dock that moves out of the way, KRunner on Meta+Space, wallpaper on desktop and lock screen |
 | `gtk.nix` | GTK 3/4 theme, icons, cursor and font to match |
 | `apps.nix` | Menu bars off in Dolphin, Kate, Ark and Konsole (☰ menus; Ctrl+M brings one back) |
-| `git.nix`, `shell.nix` | Git behaviour (no identity yet) and bash |
+| `git.nix` | Git identity (GitHub's noreply address) and behaviour; `~/.config/git/local`, untracked, for anything private |
+| `gh.nix` | GitHub CLI over HTTPS, and git's credential helper for github.com (sign in once with `gh auth login`) |
+| `shell.nix` | bash |
 | `notices.nix` | Shows the config's notices (`/etc/motd.d/llangvilla-*`) as desktop notifications at login ([Housekeeping](#housekeeping)) |
 
 What goes where:

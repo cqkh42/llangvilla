@@ -6,6 +6,7 @@
     ./modules/gtk.nix
     ./modules/apps.nix
     ./modules/git.nix
+    ./modules/gh.nix
     ./modules/shell.nix
     ./modules/notices.nix
   ];
