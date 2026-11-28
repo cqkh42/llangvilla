@@ -9,7 +9,7 @@
 # No pipefail: checks like `cmd | grep -q` must not fail when grep exits early.
 set -u
 : "${PW:?}" "${KEYBOARD:?}" "${LNF:?}" "${SCHEME:?}" "${ICONS:?}" "${GTK:?}" "${PLASMA:?}" "${DECO:?}"
-: "${CURSOR:?}" "${CURSOR_SIZE:?}" "${FONT:?}" "${FONT_SIZE:?}" "${WP_NAME:?}" "${WP_SIZE:?}"
+: "${CURSOR:?}" "${CURSOR_SIZE:?}" "${FONT:?}" "${FONT_SIZE:?}" "${WP_NAME:?}" "${WP_SIZE:?}" "${FIREFOX_CHROME:?}"
 USER=${USER:-$(id -un)}   # set by SSH logins, but not guaranteed
 fails=0
 pass() { printf '  \e[32m✔\e[0m %s\n' "$1"; }
@@ -49,12 +49,13 @@ stale_styles() {
   return "$bad"
 }
 check "Plasma style: one colour stylesheet per SVG" stale_styles
-# Colloid's style icons are left out, so the tray draws Papirus's (decision 31).
+# Colloid's style icons are left out, so the tray draws Papirus's (decision 33).
 check "Plasma style: no icons of its own (tray uses $ICONS)" test ! -e "/usr/share/plasma/desktoptheme/$PLASMA/icons"
 check "Global Theme $LNF"                test -f "/usr/share/plasma/look-and-feel/$LNF/metadata.json" -a -f "/usr/share/plasma/look-and-feel/$LNF/contents/defaults"
 check "icons $ICONS"                     test -f "/usr/share/icons/$ICONS/index.theme"
 check "cursors $CURSOR"                  test -d "/usr/share/icons/$CURSOR/cursors"
 check "GTK theme $GTK"                   test -d "/usr/share/themes/$GTK/gtk-3.0"
+check "Firefox theme in $FIREFOX_CHROME" test -f "$FIREFOX_CHROME/userChrome.css" -a -f "$FIREFOX_CHROME/Colloid/theme.css"
 # plasma_widgets: Panel Colorizer's widget, and its C++ plugin (the top bar's blur)
 check "Panel Colorizer widget"           test -f /usr/share/plasma/plasmoids/luisbocanegra.panel.colorizer/metadata.json
 check "Panel Colorizer scripts executable" test -x /usr/share/plasma/plasmoids/luisbocanegra.panel.colorizer/contents/ui/tools/gdbus_get_signal.sh
@@ -91,6 +92,10 @@ check "bank holidays (England and Wales)" grep -qx 'selectedRegions=gb-eaw_en-gb
 check "GTK 3 theme $GTK"                 grep -qx "gtk-theme-name=$GTK" "$HOME/.config/gtk-3.0/settings.ini"
 check "GTK 4 settings"                   test -e "$HOME/.config/gtk-4.0/settings.ini"
 check "GTK 2 settings"                   test -e "$HOME/.gtkrc-2.0"
+ff="$HOME/.config/mozilla/firefox"
+check "Firefox profile is the default"   grep -qx "Path=$USER" "$ff/profiles.ini"
+check "Firefox profile uses the theme"   test "$(readlink -f "$ff/$USER/chrome")" = "$(readlink -f "$FIREFOX_CHROME")"
+check "Firefox loads userChrome.css"     grep -q '"toolkit.legacyUserProfileCustomizations.stylesheets", true' "$ff/$USER/user.js"
 check "notices at desktop login"         grep -q '^Exec=/nix/store/.*llangvilla-notices' "$HOME/.config/autostart/llangvilla-notices.desktop"
 check "no llangvilla notices pending"    bash -c '! ls /etc/motd.d/llangvilla-* 2>/dev/null'
 exit $fails

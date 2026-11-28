@@ -4,6 +4,7 @@
   imports = [
     ./modules/plasma.nix
     ./modules/gtk.nix
+    ./modules/firefox.nix
     ./modules/apps.nix
     ./modules/git.nix
     ./modules/gh.nix

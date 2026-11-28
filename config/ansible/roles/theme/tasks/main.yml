@@ -1,10 +1,10 @@
 ---
 # Installs Colloid dark into /usr/share: Plasma style, window decorations (Mac-style
-# buttons), colour scheme and the GTK theme, plus a Global Theme of our own that
-# bundles them with Breeze widgets (Colloid's own one switches widgets to Kvantum,
-# which is not used), the Papirus icons from the Arch repos and the Phinger cursors.
-# Selecting them is the user layer's job (home-manager); the login screen is
-# login_screen's.
+# buttons), colour scheme, the GTK theme and its Firefox theme, plus a Global Theme
+# of our own that bundles them with Breeze widgets (Colloid's own one switches
+# widgets to Kvantum, which is not used), the Papirus icons from the Arch repos and
+# the Phinger cursors. Selecting them is the user layer's job (home-manager); the
+# login screen is login_screen's.
 - name: Install what the theme installers need
   community.general.pacman:
     name: [git, sassc, bzip2]   # bzip2 unpacks the Phinger release
@@ -91,7 +91,7 @@
 # The Plasma style is copied by a script that also removes stale colour stylesheets
 # from its SVGs (the script says why): without that, the panel, dock and tray stay
 # light under a dark scheme. Colloid's style icons are left out, so the tray uses
-# Papirus's (decision 31). It replaces the whole directory, once per pinned commit
+# Papirus's (decision 33). It replaces the whole directory, once per pinned commit
 # (the stamp's "no-icons" made it run again when the icons were dropped).
 - name: Install the Colloid Plasma style, without its stale colour stylesheets or icons
   ansible.builtin.script:
@@ -124,7 +124,47 @@
     chdir: "{{ theme_src_dir }}/colloid-gtk"
     creates: "{{ theme_stamp_dir }}/colloid-gtk-{{ theme_colloid_gtk_version }}"
 
-# Phinger cursors (decision 33): built cursors are only in the release archive (the
+# Colloid's Firefox theme (userChrome/userContent CSS, from the GTK checkout) goes to
+# a directory of its own; firefox.nix links the profile's chrome/ to it. It is
+# replaced whole once per pinned GTK commit, so files upstream dropped don't linger.
+- name: Look up which Colloid Firefox theme is installed
+  ansible.builtin.stat:
+    path: "{{ theme_stamp_dir }}/colloid-firefox-{{ theme_colloid_gtk_version }}"
+  register: theme_firefox_stamp
+
+- name: Remove the previous Colloid Firefox theme (the pinned commit changed)
+  ansible.builtin.file:
+    path: "{{ look.firefoxChrome }}"
+    state: absent
+  when: not theme_firefox_stamp.stat.exists
+
+- name: Create the Firefox theme directory
+  ansible.builtin.file:
+    path: "{{ look.firefoxChrome }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Colloid Firefox theme
+  ansible.builtin.copy:
+    src: "{{ theme_src_dir }}/colloid-gtk/src/other/firefox/chrome/"
+    dest: "{{ look.firefoxChrome }}/"
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rwX,go=rX
+
+- name: Record the installed Colloid Firefox theme commit
+  ansible.builtin.copy:
+    dest: "{{ theme_stamp_dir }}/colloid-firefox-{{ theme_colloid_gtk_version }}"
+    content: ""
+    owner: root
+    group: root
+    mode: "0644"
+  when: not theme_firefox_stamp.stat.exists
+
+# Phinger cursors (decision 34): built cursors are only in the release archive (the
 # repo holds the SVGs), so it is downloaded, checked against its pinned SHA-256, and
 # only the light (white) variant is unpacked. Once per version, like the others: the
 # old directory goes first, so a cursor upstream dropped doesn't linger.

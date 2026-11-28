@@ -39,6 +39,7 @@ The Mac feel comes mostly from the layout, which plasma-manager sets in `config/
 | Colour scheme | Colloid's own dark scheme, blue accent | `theme` | `plasma.nix`; the login screen by `login_screen` |
 | Qt widgets | Breeze, coloured by the scheme (not Kvantum) | the base | `plasma.nix` |
 | GTK 3 and 4 | Colloid-gtk, dark | `theme` | `gtk.nix` |
+| Firefox | Colloid-gtk's Firefox theme, dark, tabs in the title bar | `theme` | `firefox.nix` |
 | Icons | Papirus-Dark (flat, made for dark backgrounds; Colloid's app icons sit on white tiles) | `theme` | `plasma.nix`, `gtk.nix`; the login screen by `login_screen` |
 | Cursor | Phinger light (white), 24 px, one theme everywhere | `theme` | `plasma.nix`, `gtk.nix`; the login screen by `login_screen` |
 | Fonts | Inter (interface), JetBrains Mono Nerd Font (monospace) | `packages` | `plasma.nix`, `gtk.nix` |
