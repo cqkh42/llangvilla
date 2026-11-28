@@ -1,5 +1,5 @@
 ---
-# Third-party Plasma widgets, built from source and installed system-wide (decision 30).
+# Third-party Plasma widgets, built from source and installed system-wide (decision 31).
 # Each is pinned to a release's commit: change it to upgrade, and the role rebuilds.
 # The weekly upstream check opens an issue when there is a newer release.
 plasma_widgets_colorizer_repo: https://github.com/luisbocanegra/plasma-panel-colorizer
