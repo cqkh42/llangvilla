@@ -189,7 +189,15 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** Firefox draws its own toolbars and tabs, so the GTK theme alone left it looking like stock Firefox. The theme has to be in the profile, and a profile Firefox creates itself has a random name and only exists after first launch, after the config's first run; a declared profile is in place before then. The CSS comes from the checkout Ansible already pins, so it can't drift from the GTK theme. On a machine where Firefox already made a profile, home-manager's `profiles.ini` makes the new profile the default; the old one stays on disk (`about:profiles` opens it).
 
-## 32. Konsole, zsh and Starship; one terminal palette
+## 32. A scope rule and session hygiene for Claude
+
+**Decision:** `CLAUDE.md` says what this repo is for (one home PC, weekly changes at most, nothing exposed) and asks for the simplest thing, a reason for each new moving part, and ranked lists with a recommendation on what to skip. It also asks Claude to suggest a fresh session after a PR merges or the topic changes, to say when a session has grown long, and to use subagents for broad read-only sweeps and independent parallel work. There is no hook to enforce it.
+
+**Why:** a review of nine sessions (25–27 November 2026) found that two long sessions made up about 70% of the cost, and that "do all of it" and "anything else?" prompts grew the shell, the VM test and the docs beyond what one PC needs. The prompt that worked best set this context up front. A `UserPromptSubmit` hook that checks the transcript's size was left out: merged PRs, which the rule covers, drove the long sessions, and the transcript's size is a rough stand-in for the context's size.
+
+**Would change if:** sessions still run long without a nudge from Claude; then add the hook.
+
+## 33. Konsole, zsh and Starship; one terminal palette
 
 **Decision:** Konsole stays the terminal. zsh is the login user's shell: the package from pacman and the shell set by a `login_shell` role that runs after `home_manager`; home-manager writes its config with no framework (`package = null`). Starship (powerline blocks on two lines), fzf and the other command-line tools (eza, bat, fd, ripgrep, zoxide, fastfetch, delta) come from Nix. The terminal's 16 colours are one Konsole scheme, `ColloidDark`, built only from Colloid's palette, and every tool in the terminal uses the ANSI names. No tmux.
 

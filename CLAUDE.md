@@ -2,6 +2,13 @@
 
 Home-network config for one machine: a Dell OptiPlex (inventory name `optiplex`) running **Arch Linux** with KDE Plasma; Arch is the only target. No app code or test suite: changes are shell scripts, YAML, Nix and docs.
 
+## Scope
+
+One home PC, one user, nothing exposed to the internet, and the config changes weekly at most. Size the work to that:
+
+- Prefer the simplest thing that works, and prefer removing code to adding it. Every new script, workflow, check, option or doc section needs a stated reason why this machine needs it.
+- Do what was asked. When asked for improvements ("anything else?"), give a short ranked list, say which you'd skip and why, and wait for a pick. If told "do all of it", name the ones you'd skip before starting.
+
 ## Where things are
 
 The root `README.md` has the overview, the layout and the `make` targets; each part's README is its full guide. Don't repeat them here.
@@ -10,7 +17,7 @@ The root `README.md` has the overview, the layout and the `make` targets; each p
 - `config/` – part 2: `apply.sh`, the Ansible playbook (`config/ansible`), the home-manager flake (`config/home`, with `theme.json` for the look and `host.json` for the machine's facts, both read by Nix and Ansible).
 - `vm/` – part 3: `test-vm.sh`, the QEMU test of both; `checks/` holds the checks it runs on the VM.
 - `docs/` – `design.md` (what the machine should be), `decisions.md` (what was decided and why), `maintenance.md` (routine tasks, dependency bumps, recovery).
-- `.github/` – CI (lint on every push; the VM test on PRs that touch `installer/`, `config/` or `vm/`, weekly and on demand), Dependabot, the upstream check.
+- `.github/` – CI (lint on PRs and pushes to main; the VM test on PRs that touch `installer/`, `config/` or `vm/`, weekly and on demand), Dependabot, the upstream check.
 - The to-do list is GitHub issues (no `TODO.md`).
 
 The only link between parts 1 and 2 is the first-boot hook: the installer clones the repo to `/opt/llangvilla` and runs `CONFIG_ENTRYPOINT` (`config/apply.sh`). Keep it that way: the installer must not know about Ansible, and the config must not assume installer settings.
@@ -24,3 +31,9 @@ The only link between parts 1 and 2 is the first-boot hook: the installer clones
 - Removing something takes an explicit `state: absent` or `packages_remove` (`config/README.md`, Removing things).
 - Scripts use `set -euo pipefail` (`install.sh` uses `-uo`, deliberately, so failures drop to a shell). Keep that style.
 - Add an entry to `docs/decisions.md` when a decision changes how the repo works; open questions go in issues.
+
+## Sessions
+
+- One topic per session. When a PR merges or the topic changes, suggest a fresh session and offer a handoff prompt to paste into it: the goal, the branch or PR, decisions made, what's left.
+- Say so when a session has grown long (several PRs, hours of work, lots of big tool output). Every reply re-reads the whole history.
+- Use subagents without being asked for broad read-only sweeps where only the summary matters (CI logs, past transcripts, whole-repo reviews) and for independent work that can run in parallel. Don't use them for small lookups: each one starts cold.
