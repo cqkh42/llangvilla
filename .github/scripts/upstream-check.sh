@@ -2,7 +2,9 @@
 # Is there anything newer upstream than what this repo pins, for the dependencies
 # Dependabot can't watch (.github/dependabot.yml covers the rest)?
 #   - Colloid-kde: new commits on main (it has no releases)
-#   - Colloid icons (for the cursors) and GTK theme: a newer release tag
+#   - Colloid GTK theme: a newer release tag
+#   - Phinger cursors: a newer release, with its archive's SHA-256 (upstream
+#     publishes none, so it is computed here)
 #   - Panel Colorizer: a newer release tag
 #   - Ventoy: a newer release, with its tarball's SHA-256 checked against the one
 #     Ventoy publishes
@@ -52,8 +54,8 @@ if [[ -n $kde_head && $kde_head != "$kde_pin" ]]; then
 - Then run the VM test (\`vm/test-vm.sh\`, or the VM workflow on the branch) before merging."
 fi
 
-# ---- Colloid icons and GTK theme: the newest release tag (dated, so they sort)
-for part in icons gtk; do
+# ---- Colloid GTK theme: the newest release tag (dated, so they sort)
+for part in gtk; do
   repo=$(var "theme_colloid_${part}_repo") pin=$(var "theme_colloid_${part}_version")
   tags=$(git ls-remote --tags "$repo")
   latest=$(sed -n 's|.*refs/tags/\([^^]*\)$|\1|p' <<<"$tags" | sort -V | tail -n1)
@@ -70,6 +72,24 @@ for part in icons gtk; do
 - Then run the VM test before merging."
   fi
 done
+
+# ---- Phinger cursors: the newest release tag (vX.Y), with its archive's SHA-256
+repo=$(var theme_phinger_repo) pin=$(var theme_phinger_tag)
+latest=$(git ls-remote --tags "$repo" | sed -n 's|.*refs/tags/\(v[0-9][^^]*\)$|\1|p' | sort -V | tail -n1)
+if [[ -n $latest ]] && newer_version "${pin#v}" "${latest#v}"; then
+  dir=$(mktemp -d)
+  curl -fsSL -o "$dir/phinger.tar.bz2" "$repo/releases/download/$latest/phinger-cursors-variants.tar.bz2"
+  sha=$(sha256sum "$dir/phinger.tar.bz2" | cut -d' ' -f1)
+  rm -rf "$dir"
+  report "Upstream: Phinger cursors $latest is out" "A newer release than the pinned $pin: $repo/releases/tag/$latest
+
+Phinger publishes no checksums; this is the SHA-256 of the archive downloaded just now.
+
+- To upgrade, set in \`config/ansible/roles/theme/defaults/main.yml\`:
+  \`theme_phinger_tag: $latest\`
+  \`theme_phinger_sha256: $sha\`
+- Then run the VM test before merging."
+fi
 
 # ---- Panel Colorizer: the newest release tag (vX.Y.Z)
 repo=$(var plasma_widgets_colorizer_repo "$widgets_defaults") pin=$(var plasma_widgets_colorizer_version "$widgets_defaults")
