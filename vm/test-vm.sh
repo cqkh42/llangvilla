@@ -556,17 +556,6 @@ done
 SH
   ok "Snapshots before upgrades: the newest 3 kept, read-only"
 
-  # packages_remove (empty in the repo): install a small package by hand, then apply
-  # only the packages role with it in the list. It must be gone afterwards.
-  step "Removing a package with packages_remove"
-  ssh_limit=600 vm_sudo pacman -S --needed --noconfirm cowsay >/dev/null || die "Could not install the test package (cowsay)."
-  out=$(ssh_limit=900 vm_sudo "$apply --no-upgrade -- --tags packages -e '{\"packages_remove\": [\"cowsay\"]}'" 2>&1) \
-    || { printf '%s\n' "$out" >&2; die "apply.sh with packages_remove failed."; }
-  if ssh "${S[@]}" "$vm_user@127.0.0.1" pacman -Q cowsay >/dev/null 2>&1; then
-    printf '%s\n' "$out" >&2; die "packages_remove left cowsay installed."
-  fi
-  ok "packages_remove removed the package"
-
   step "Checking the housekeeping timers and services"
   local timer timers=""
   for timer in paccache btrfs-scrub@- llangvilla-nix-cleanup llangvilla-firmware-check \

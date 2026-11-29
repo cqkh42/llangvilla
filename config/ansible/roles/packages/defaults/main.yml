@@ -26,8 +26,5 @@ packages_install:
   - inter-font
   - ttf-jetbrains-mono-nerd
 
-# Packages to take off the machine: taking a name out of packages_install leaves it
-# installed, so move it here instead (config/README.md, Removing things). Removed
-# with its no-longer-needed dependencies; a package something else still needs makes
-# the run fail, which is the point. Empty the list once the machine has applied it.
+# Packages to take off the machine (config/README.md, Removing things).
 packages_remove: []
