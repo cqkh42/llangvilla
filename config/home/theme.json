@@ -5,7 +5,8 @@
   "windowDecoration": "__aurorae__svg__Colloid-dark",
   "iconTheme": "Papirus-Dark",
   "gtkTheme": "Colloid-Dark",
-  "cursor": { "theme": "Colloid-dark-cursors", "size": 24 },
+  "firefoxChrome": "/usr/share/llangvilla/firefox-chrome",
+  "cursor": { "theme": "phinger-cursors-light", "size": 24 },
   "font": { "family": "Inter", "size": 10, "smallSize": 8 },
   "monoFont": { "family": "JetBrainsMono Nerd Font", "size": 10 },
   "wallpaper": { "name": "Seafront", "size": "3840x2160" }

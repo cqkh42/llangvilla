@@ -92,7 +92,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 15. Dependency bumps: Dependabot wherever it can, an upstream check for the rest
 
-**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31). Since 30 all three merge themselves into `develop`.
+**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31). Since 36 all three merge themselves into `develop`.
 
 **Why:** as little hand-work as possible, with a person's review where a bump changes what the machine runs. Colloid could go to Dependabot only as git submodules, which track branch heads rather than release tags and change how first boot fetches the repo.
 
@@ -118,7 +118,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 20. The VM test runs on pull requests
 
-**Decision:** `vm-test.yml` runs on every PR that touches `installer/`, `config/` or `vm/`, Dependabot's Nix bumps included, as well as weekly and on demand ([#38](https://github.com/cqkh42/llangvilla/issues/38)). Replaces the "start it on the branch" step of 15 for Nix bumps. Replaced by 30: it runs on releases.
+**Decision:** `vm-test.yml` runs on every PR that touches `installer/`, `config/` or `vm/`, Dependabot's Nix bumps included, as well as weekly and on demand ([#38](https://github.com/cqkh42/llangvilla/issues/38)). Replaces the "start it on the branch" step of 15 for Nix bumps. Replaced by 36: it runs on releases.
 
 **Why:** lint was the only automatic check, and every VM run had been started by hand. Twenty minutes on a free runner is cheap next to a broken first boot.
 
@@ -177,8 +177,48 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** Colloid's app icons (Files, Firefox, Settings) are pictures on white tiles, and its Dark set reuses the light ones, so the dock stayed light under a dark theme; they are embedded PNGs, so they can't be recoloured. Brightness & Color carries Plasma's light/dark switch, which has nothing to switch between with one Global Theme for both, and Plasma 6.8 has no setting to hide just that row; brightness and Night Light stay in System Settings. Colloid's Plasma style draws the launcher's `start-here-kde` icon as an Apple logo.
 
-## 30. `develop` for work, `main` for releases
+## 30. Git identity and GitHub login; setup reminders at login
 
-**Decision:** every commit on `main` is a release: the machine clones and pulls `main` (unchanged). Work, Dependabot included, goes to `develop` by squash-merged PR once lint passes. A release is a PR from `develop` into `main`, merged as a merge commit, with the VM test as a required check; it runs on every PR into `main` and no longer on PRs into `develop`. Two rulesets enforce it with no bypass. Nix bumps now merge themselves like the others, replacing that part of 15 and 20 ([#39](https://github.com/cqkh42/llangvilla/issues/39)). `main` stays the default branch, as the installer clones it and scheduled workflows run there; PRs have to pick `develop` as their base.
+**Decision:** `git.nix` sets the name and GitHub's noreply address, and includes an untracked `~/.config/git/local` for anything private. `gh` comes from home-manager over HTTPS and is git's credential helper for github.com. Signing in (`gh auth login`) stays a one-time step by hand. `notices.nix` shows a reminder at each desktop login until it's done. Further one-time user steps go in the same place, as offline checks ([#61](https://github.com/cqkh42/llangvilla/pull/61)).
 
-**Why:** merging was inconsistent: the VM test wasn't required, so after twenty minutes' wait PRs were merged with it red or unfinished (#50, with the VM test failing), and once it was required, by an admin bypass, which docs-only PRs needed anyway. Small changes should merge quickly; what the machine runs should be tested as a whole. A `stable` branch that `apply.sh` tracked, fast-forwarded automatically after a green run on `main`, did the same with a new branch, a promote workflow and a change to `apply.sh`; a merge queue is for many people merging at once and would put the twenty minutes on every merge. Merge commits keep `develop` and `main` on one history, so releases never conflict.
+**Why:** a fresh machine couldn't commit or push. A token in the repo or on the stick would break 2, so the login can't be automated, and a step that lives only in the docs is easy to miss after an install. The reminders run in the user's session, not as root checks writing to `/etc/motd.d`, because only the session sees the user's keyring and home.
+
+## 31. Firefox: Colloid's Firefox theme in a declared profile
+
+**Decision:** the `theme` role copies Colloid-gtk's Firefox theme (`src/other/firefox/chrome`, from the pinned GTK commit) to `/usr/share/llangvilla/firefox-chrome` (`theme.json`, `firefoxChrome`). `firefox.nix` declares Firefox's profile, named after the login user (`host.json`), with home-manager (`programs.firefox`, `package = null`: Firefox stays pacman's), links its `chrome/` to that directory, and sets the prefs the theme needs, plus dark mode, tabs in the title bar and KDE's file dialogs.
+
+**Why:** Firefox draws its own toolbars and tabs, so the GTK theme alone left it looking like stock Firefox. The theme has to be in the profile, and a profile Firefox creates itself has a random name and only exists after first launch, after the config's first run; a declared profile is in place before then. The CSS comes from the checkout Ansible already pins, so it can't drift from the GTK theme. On a machine where Firefox already made a profile, home-manager's `profiles.ini` makes the new profile the default; the old one stays on disk (`about:profiles` opens it).
+
+## 32. A scope rule and session hygiene for Claude
+
+**Decision:** `CLAUDE.md` says what this repo is for (one home PC, weekly changes at most, nothing exposed) and asks for the simplest thing, a reason for each new moving part, and ranked lists with a recommendation on what to skip. It also asks Claude to suggest a fresh session after a PR merges or the topic changes, to say when a session has grown long, and to use subagents for broad read-only sweeps and independent parallel work. There is no hook to enforce it.
+
+**Why:** a review of nine sessions (25–27 November 2026) found that two long sessions made up about 70% of the cost, and that "do all of it" and "anything else?" prompts grew the shell, the VM test and the docs beyond what one PC needs. The prompt that worked best set this context up front. A `UserPromptSubmit` hook that checks the transcript's size was left out: merged PRs, which the rule covers, drove the long sessions, and the transcript's size is a rough stand-in for the context's size.
+
+**Would change if:** sessions still run long without a nudge from Claude; then add the hook.
+
+## 33. A branch rule on main: the checks must pass; auto-merge
+
+*Replaced by 36.*
+
+**Decision:** a ruleset on `main` requires the Lint jobs (`shellcheck`, `config`, `home`) and the VM test (`vm-install`) to pass before a pull request merges, and the repo allows auto-merge, so a PR can be queued to squash-merge once they pass. Branches don't have to be up to date with `main` first. Repository admins can bypass the rule, so a direct push to `main` still works. The VM test workflow now starts on every pull request, and its `changes` job skips `vm-install` when nothing outside Markdown changed in `installer/`, `config/`, `vm/` or the workflow itself.
+
+**Why:** auto-merge only waits for required checks; with none, GitHub won't queue a PR whose checks are still running. A required check from a workflow filtered out by `paths` never reports, so a docs-only PR would wait forever; a skipped job counts as passed. The Dependabot follow-up merges through the API when Lint passes, which now also needs `vm-install`'s skip to have reported; the `changes` job takes seconds and Lint about a minute.
+
+## 34. The top bar: Papirus tray icons, a trimmed tray, Panel Colorizer
+
+**Decision:** the `theme` role no longer copies Colloid's Plasma style icons, so the tray draws Papirus-Dark's. `plasma.nix` keeps notifications, media and volume in the tray, puts network (the machine is wired), clipboard, devices, Bluetooth, keyboard layout and battery behind its arrow, and turns the rest of Plasma 6.8's defaults off. The weather (BBC Weather, the place in `host.json`, in °C and mph) is a panel widget beside the clock, not a tray item; its place is written after its provider, or it asks for a location until Plasma restarts. A new `plasma_widgets` role builds [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer) and its C++ plugin from a pinned release into `/usr`. `plasma.nix` puts it, hidden, on the top bar, with settings for a bar 20% opaque over a blur, and an accent tint behind an icon on hover (no icon shadow or glow: a dark shadow doesn't show on the dark bar, and an accent glow looked backlit). It also sets the magic lamp, a 100-entry clipboard, and English bank holidays, moon phases and week numbers in the clock's calendar. The upstream check watches Panel Colorizer's releases.
+
+**Why:** the tray looked flat because Colloid's style icons (thin line drawings) win over the icon theme. It also showed about fifteen items, most of them useless on a desktop with no battery, camera or input methods. The weather item had no place, so it showed nothing, and plasma-manager can't configure tray items (the tray is a containment of its own), so it moved beside the clock. Panel Colorizer is the most used and most actively maintained widget for this look, and the blur needs its plugin. The plugin is built against Arch's Qt, like everything Plasma loads (3), not taken from Nix, and is rebuilt whenever Qt, Plasma or LayerShellQt change version, since upstream warns a stale build can crash Plasma. The panel's script adds the widget instead of listing it among the panel's widgets: plasma-manager installs Nixpkgs' build of any widget listed there, and Plasma loaded that one instead (the VM caught it). Its own Panel Colorizer module writes an older version's settings anyway. KDE Control Station was considered and set aside: it adds a second place for the same controls and doesn't replace the tray.
+
+## 35. Phinger cursors
+
+**Decision:** the cursor is Phinger light (`phinger-cursors-light`, white), 24 px, set in `theme.json`. The `theme` role downloads Phinger's release archive, pinned by tag and SHA-256 in its defaults, and unpacks only that variant into `/usr/share/icons`. The Colloid cursors and the checkout of the Colloid icon repo, kept only for them since decision 29, are removed. The upstream check watches Phinger's releases and computes the new archive's SHA-256.
+
+**Why:** the Colloid cursor's flat-cut shapes weren't liked; Phinger was picked from a side-by-side of Colloid, Breeze, Bibata and Phinger. Phinger isn't in the Arch repos, and its repo holds only the SVGs (building needs its own toolchain), so the release archive is used; upstream publishes no hashes, so the pin carries one. White, like the Colloid cursor it replaces, stands out on the dark desktop.
+
+## 36. `develop` for work, `main` for releases
+
+**Decision:** every commit on `main` is a release: the machine clones and pulls `main` (unchanged). Work, Dependabot included, goes to `develop` by squash-merged PR once lint passes. A release is a PR from `develop` into `main`, merged as a merge commit, with the VM test as a required check; it runs on every PR into `main` and no longer on PRs into `develop`. Two rulesets enforce it with no bypass. Nix bumps now merge themselves like the others, replacing that part of 15 and 20. Replaces 33: no admin bypass, no squash into `main`, and no `changes` job, since every PR into `main` is a release and gets the full test ([#39](https://github.com/cqkh42/llangvilla/issues/39)). `main` stays the default branch, as the installer clones it and scheduled workflows run there; PRs have to pick `develop` as their base.
+
+**Why:** merging was inconsistent: the VM test wasn't required, so after twenty minutes' wait PRs were merged with it red or unfinished (#50, with the VM test failing), and once it was required (33), by an admin bypass. Work PRs still waited twenty minutes for a test of one change rather than of what the machine would run. Small changes should merge quickly; what the machine runs should be tested as a whole. A `stable` branch that `apply.sh` tracked, fast-forwarded automatically after a green run on `main`, did the same with a new branch, a promote workflow and a change to `apply.sh`; a merge queue is for many people merging at once and would put the twenty minutes on every merge. Merge commits keep `develop` and `main` on one history, so releases never conflict.
