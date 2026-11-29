@@ -45,7 +45,6 @@ The branch rules are two rulesets (Settings → Rules) and the merge methods are
 | Colloid themes (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new commit, weekly | **By hand**: paste the commit, open a PR into `develop` |
 | Phinger cursors (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new tag and its archive's SHA-256, weekly | **By hand**: paste both, open a PR into `develop` |
 | Panel Colorizer (`config/ansible/roles/plasma_widgets/defaults/main.yml`) | The upstream check opens an issue with the new release's commit, weekly | **By hand**: paste the commit, check its changelog against `plasma.nix`'s settings, open a PR into `develop` |
-| Ventoy (`installer/build-usb.sh`) | The upstream check opens an issue with the new version and its checked SHA-256, weekly | **By hand**: paste both, open a PR into `develop`. A stick that already has Ventoy keeps its old version ([#46](https://github.com/cqkh42/llangvilla/issues/46)) |
 | Arch packages, the ISO's `archlinux` image | Not pinned (rolling) | The weekly VM test catches breakage; snapshots are the undo |
 
 Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/workflows/dependabot-automerge.yml`, the upstream check in `.github/workflows/upstream-check.yml` (run it by hand from the Actions tab). The reasons are [decision 15](decisions.md#15-dependency-bumps-dependabot-wherever-it-can-an-upstream-check-for-the-rest).
@@ -63,15 +62,14 @@ Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/wo
 
 | Task | What to do | Details |
 |---|---|---|
-| Refresh the installer ISO | `installer/build-usb.sh --rebuild /dev/sdX` (it warns once the cached ISO is 90 days old), for a newer live kernel and firmware on the stick | [installer: Maintenance](../installer/README.md#maintenance) |
-| Check the stick still works | `vm/test-vm.sh install --stick /dev/sdX`, then `vm/test-vm.sh boot` | [vm: Workflows](../vm/README.md#workflows) |
+| Refresh the installer ISO | `installer/build-usb.sh --rebuild installer/autoinstall.env /dev/sdX`, for a newer live kernel and firmware on the stick | [installer: Maintenance](../installer/README.md#maintenance) |
 
 ## Reinstalling
 
 Planned, after a dead disk, or because a reinstall is the quickest fix. Everything but `/home` comes back from the repo; `/home` comes back only from a backup ([#20](https://github.com/cqkh42/llangvilla/issues/20): none are automatic yet, so **before a planned reinstall, back up `/home` by hand**: the installer wipes the disk).
 
-1. **Replace the disk** if it failed. The new one can be any size from 40 GB; `TARGET_DISK=auto` picks the largest internal disk, or pin the new one by ID ([installer: Configure](../installer/README.md#3-configure)).
-2. **Get a stick.** Re-run `installer/build-usb.sh /dev/sdX` on the old one to refresh it, then check its settings: `installer/install.sh --check "$V/arch-autoinstall/autoinstall.env"`. If it's gone, any Linux machine with Docker can build a new one; fill in `autoinstall.env` again (Wi-Fi, `openssl passwd -6` for the password hash). Nothing else is needed from the old machine.
+1. **Replace the disk** if it failed. The new one can be any size from 40 GB; `TARGET_DISK=auto` picks the largest internal disk, or pin the new one by ID ([installer: Fill in the settings](../installer/README.md#1-fill-in-the-settings)).
+2. **Get a stick.** `installer/build-usb.sh installer/autoinstall.env /dev/sdX` builds a fresh one from your filled-in settings. If those are gone, any Linux machine with Docker can build it; fill in `autoinstall.env` again (Wi-Fi, `openssl passwd -6` for the password hash). Nothing else is needed from the old machine.
 3. **Install**: boot the stick ([installer: Installing](../installer/README.md#installing)). About 20 minutes, then it powers off. First boot applies the config before the login screen (with a fresh Nix download, a while longer) and reboots once.
 4. **Restore `/home`** from the backup, if there is one, as the user, without the cache (`~/.cache`).
 5. **Re-apply**: `sudo /opt/llangvilla/config/apply.sh`, so home-manager takes its own files back after the restore.

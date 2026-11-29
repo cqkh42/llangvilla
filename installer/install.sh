@@ -8,7 +8,7 @@
 #
 # Config, all on the stick in arch-autoinstall/:
 #   autoinstall.env   settings and secrets (template: autoinstall.env.example)
-#   packages.txt      package list (copied from the repo by build-usb.sh / vm/test-vm.sh)
+#   packages.txt      package list (copied from the repo by build-usb.sh)
 #   install.sh        optional: if present, it replaces this baked-in copy (vm/test-vm.sh
 #                     uses this so installer changes can be tested without an ISO rebuild)
 #
@@ -154,10 +154,7 @@ find_usb() {
       return 0
     fi
     umount "$USB_MNT"
-  # Ventoy keeps its own partition open and re-exposes it as a device-mapper device
-  # (e.g. /dev/mapper/VentoyPart), so scan those as well as plain partitions. Whole
-  # disks are scanned too, for unpartitioned images (test-vm.sh).
-  done < <(lsblk -rpno NAME,TYPE | awk '$2!="loop" && $2!="rom" {print $1}')
+  done < <(lsblk -rpno NAME,TYPE | awk '$2 == "part" {print $1}')
   return 1
 }
 
@@ -174,11 +171,7 @@ if [[ -f $CFG/install.sh && -z ${AUTOINSTALL_DELEGATED:-} ]] && ! cmp -s "$CFG/i
   AUTOINSTALL_DELEGATED=1 exec bash "$WORK/install-from-stick.sh"
 fi
 
-# Walk up from the mounted device (partition or dm device) to the physical disk
-USB_DISK=$USB_PART
-while parent=$(lsblk -dno PKNAME "$USB_DISK" 2>/dev/null | head -n1) && [[ -n $parent ]]; do
-  USB_DISK=/dev/$parent
-done
+USB_DISK=/dev/$(lsblk -dno PKNAME "$USB_PART")
 say "Found config on $USB_PART (disk $USB_DISK)."
 
 load_env "$CFG/autoinstall.env"

@@ -1,6 +1,6 @@
 # Weekly dependency bumps, one grouped PR per ecosystem, into develop. They merge
 # themselves once lint passes (.github/workflows/dependabot-automerge.yml); the VM
-# test checks them in the next release to main. Colloid and Ventoy aren't covered
+# test checks them in the next release to main. The themes and widgets aren't covered
 # by Dependabot: .github/workflows/upstream-check.yml opens an issue for those.
 version: 2
 updates:

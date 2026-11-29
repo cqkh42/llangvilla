@@ -114,6 +114,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 19. Open: upgrading Ventoy on an existing stick
 
+**Moot since 41:** there is no Ventoy.
+
 **Not decided yet.** Today `build-usb.sh` keeps whatever Ventoy a stick already has, so a newer pinned Ventoy only reaches new sticks, or ones rebuilt with `--force` (which wipes them). Ventoy's own non-destructive update (`Ventoy2Disk.sh -u`) could become an `--update-ventoy` option.
 
 ## 20. The VM test runs on pull requests
@@ -248,3 +250,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** `apply.sh` has no `--dry-run`, and roles need not support Ansible's check mode: the home-manager build-only task, the `check_mode: false` markers and the VM test's dry-run step are gone. A change is tried in the VM (`make vm-config`, or the full VM test), not on the machine ([#83](https://github.com/cqkh42/llangvilla/issues/83)).
 
 **Why:** a second mode that every role had to support, fragile with `command` tasks and with tasks that read what earlier ones create, for a check the VM already does better: it applies the change for real. On the machine, a bad apply is undone with the snapshot taken before it (10).
+
+## 41. One plain FAT32 stick, no Ventoy
+
+**Decision:** the stick is one FAT32 partition holding the custom ISO's files and `arch-autoinstall/`, built as an image without root and written with `dd` by `build-usb.sh` (`ENV_FILE DISK`). Ventoy, its pin and upstream check, `ventoy.json`, the stick syncing and the `curl | bash` and `eval` modes are gone, and so is `test-vm.sh --stick`. The VM test boots the same image as a USB disk ([#74](https://github.com/cqkh42/llangvilla/issues/74)). Replaces 19.
+
+**Why:** the stick holds one ISO, so Ventoy's menu bought nothing but a pinned tool to watch, a stick to sync and an open question about upgrading it. The Arch live system finds its files by a marker file on any removable partition, so the extracted ISO boots as it is on UEFI, which `install.sh` already requires. The custom ISO stays, so the install still needs no typing, and the stick is erased and rewritten every time instead of kept in sync, with your filled-in `autoinstall.env` kept in the checkout (ignored by git).
