@@ -7,8 +7,7 @@ It is an Ansible playbook behind a single entrypoint, `apply.sh`. Ansible owns t
 ## Quick start
 
 ```bash
-sudo /opt/llangvilla/config/apply.sh             # pull, upgrade, apply
-sudo /opt/llangvilla/config/apply.sh --dry-run   # what would change
+sudo /opt/llangvilla/config/apply.sh   # pull, upgrade, apply
 ```
 
 To change the config, see [Making a change](#making-a-change).
@@ -16,7 +15,7 @@ To change the config, see [Making a change](#making-a-change).
 ## Usage
 
 ```
-apply.sh [--no-pull] [--no-upgrade | --dry-run] [-- ANSIBLE-PLAYBOOK-ARGS...]
+apply.sh [--no-pull] [--no-upgrade] [-- ANSIBLE-PLAYBOOK-ARGS...]
 ```
 
 Run as root. `apply.sh` does the following:
@@ -39,7 +38,6 @@ Every run is also logged to `/var/log/llangvilla/apply-<date>-<time>.log` (the n
 |---|---|
 | `--no-pull` | Apply the files as they are. Used by the VM test and for local edits |
 | `--no-upgrade` | Skip the system upgrade. A real run should upgrade |
-| `--dry-run` | Show what would change and change nothing: no upgrade, no snapshot, the playbook in check mode with `--diff`. The user layer is built, not switched to. Needs a machine that has been applied once (ansible installed) |
 | `-- ARGS` | Passed to `ansible-playbook`, e.g. `-- --tags user_avatar`, `-- -v`, `-- --diff`. Each role has a tag of its own name |
 | `-h`, `--help` | Show usage |
 
@@ -278,7 +276,7 @@ There is one machine, so a retiring task only has to stay until it has applied o
 2. Lint: `make lint-yaml lint-ansible`, and `make lint-nix` for `config/home` ([the make targets](../README.md#development)).
 3. Test against the working tree: `make vm-config` on an existing test VM, then `vm/test-vm.sh boot` to look at it ([vm](../vm/README.md)).
 4. Open a PR into `develop` and merge it once lint passes. The full VM test runs when `develop` is released to `main` ([maintenance: Releases](../docs/maintenance.md#releases)).
-5. After the release, run `sudo /opt/llangvilla/config/apply.sh` on the machine (`--dry-run` first to see what it will do).
+5. After the release, run `sudo /opt/llangvilla/config/apply.sh` on the machine.
 
 ## Troubleshooting
 
