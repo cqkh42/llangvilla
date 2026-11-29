@@ -260,17 +260,7 @@ The first run happens before the login screen starts, and every run is as root. 
 
 ## Removing things
 
-The config adds and changes things; it doesn't notice what it no longer mentions. Taking a package out of `packages_install`, a file out of a role, or a whole role out of `site.yml` leaves it on the machine. To really remove something:
-
-| What | How |
-|---|---|
-| A package | Move it from `packages_install` to `packages_remove`. Once the machine has applied it, empty `packages_remove` again |
-| A file or directory a role wrote | Add a task to that role with `state: absent` and a comment saying what it retires (the `theme` role's look-and-feel task is one). Delete the task once the machine has applied it |
-| A whole role | Replace its tasks with the `state: absent` tasks for what it wrote (disable its services first), apply, then delete the role and its line in `site.yml` |
-| A package from the base (`installer/packages.txt`) | Take it out of the list and add it to `packages_remove`: the base never removes anything itself |
-| A theme file upstream dropped | Nothing to do: the `theme` role clears the old files whenever a pinned commit changes |
-
-There is one machine, so a retiring task only has to stay until it has applied once; the VM test applies everything from scratch anyway.
+The config doesn't notice what it no longer mentions: taking a package, a file or a role out leaves it on the machine. To remove a package (also one from `installer/packages.txt`), move it to `packages_remove`, apply, then empty the list. For anything else, add a `state: absent` task, apply, then delete the task, or remove it by hand. The `theme` role clears old upstream files itself when a pin changes.
 
 ## Making a change
 
