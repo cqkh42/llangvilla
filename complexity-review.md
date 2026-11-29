@@ -81,7 +81,7 @@ Short term, pin the flake inputs to release branches (`nixos-25.11`, `release-25
 - Log rotation: journald or a plain `tee` covers it.
 - `--dry-run`, with its own `home_manager` branch and VM test.
 
-**How to reduce it.** Keep pull and re-exec, the lock, the snapshot, `-Syu` and `ansible-playbook`. Drop `report_restarts` (or reduce it to the kernel check), `arch_news`, the stale-lock removal and `--dry-run`. If you install `snap-pac`, it snapshots before *every* pacman transaction, not just those made from `apply.sh`. Decision 10 dropped snapper because rollback didn't fit the layout, but snap-pac's pre-snapshots alone would do. **Estimate: 218 lines down to ~90.**
+**How to reduce it.** Keep pull and re-exec, the lock, the snapshot, `-Syu` and `ansible-playbook`. Drop `report_restarts` (or reduce it to the kernel check), `arch_news`, the stale-lock removal and `--dry-run`. If you install `snap-pac`, it snapshots before *every* pacman transaction, not just those made from `apply.sh`. Decision 10 dropped snapper *and* snap-pac, because `snapper rollback` doesn't fit the layout. Using only snap-pac's pre-snapshots might still work, but it needs snapper's config, so it may not be simpler. **Estimate: 218 lines down to ~90.**
 
 ---
 
@@ -120,12 +120,12 @@ Short term, pin the flake inputs to release branches (`nixos-25.11`, `release-25
 **Value delivered.** A SMART warning is valuable. The rest overlaps with what Plasma already does:
 
 - **`plasma-disks`** monitors SMART and shows a desktop notification when a disk is failing. It is **already installed** (`installer/packages.txt`), so the custom SMART check duplicates it today.
-- **Discover** (not installed yet) shows firmware updates through fwupd.
+- Firmware: decision 4 dropped Discover on purpose, so the plain alternative is running `fwupdmgr get-updates` now and then.
 - The "you haven't run apply.sh in 14 days" reminder is a nag for something you do anyway.
 
 **Justified?** **Mostly no.** It is a custom notification bus built from timers, motd files and an autostart script.
 
-**How to reduce it.** Rely on `plasma-disks`, add `discover` if you want firmware prompts, and keep the `btrfs-scrub@-.timer` (one task). Delete the three check scripts, their services and timers, the motd files and `notices.nix` (except perhaps the `gh` reminder, which you could also drop: you'll find out the first time you push). Keep `paccache.timer`. The Nix GC can become `nix.gc` in home-manager, or one timer. **Estimate: ~250 lines across Ansible, Nix and the VM test.**
+**How to reduce it.** Rely on `plasma-disks`, check firmware by hand, and keep the `btrfs-scrub@-.timer` (one task). Delete the three check scripts, their services and timers, the motd files and `notices.nix` (except perhaps the `gh` reminder, which you could also drop: you'll find out the first time you push). Keep `paccache.timer`. The Nix GC can become `nix.gc` in home-manager, or one timer. **Estimate: ~250 lines across Ansible, Nix and the VM test.**
 
 ### 2.4 Documentation volume and the decision log
 
