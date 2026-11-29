@@ -1,6 +1,6 @@
 # installer
 
-Zero-touch Arch Linux installer on a Ventoy USB stick. Boot the stick and the machine installs itself and powers off, about 15–25 minutes later. The result is a clean base system: user, Wi-Fi, KDE Plasma, btrfs and systemd-boot. Its first boot hands over to the [config](../config/README.md).
+Zero-touch Arch Linux installer on a Ventoy USB stick. Boot the stick and the machine installs itself and powers off, about 15–25 minutes later. The result is a clean base system: user, Wi-Fi, SSH, KDE Plasma, btrfs and systemd-boot. Its first boot hands over to the [config](../config/README.md).
 
 > [!WARNING]
 > The installer erases the target disk. A disk that already holds data is never erased without someone typing `YES` at the console. The stick holds your Wi-Fi password and a password hash, so keep it physically safe.
@@ -211,12 +211,6 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 | `PASSWORD_HASH` | placeholder | Crypt hash from `openssl passwd -6`, never a plain password |
 | `LOCK_ROOT` | `1` | Lock the root account |
 
-**SSH**
-
-| Variable | Template | Description |
-|---|---|---|
-| `SSH_AUTHORIZED_KEYS` | `''` | Public keys, one per line. Empty = no SSH server; with keys, `sshd` is installed and enabled, key-only |
-
 **First boot** (see [First-boot hook](#first-boot-hook))
 
 | Variable | Template | Description |
@@ -236,7 +230,7 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 
 The base package list, one or more names per line, with `#` comments. It is copied onto the stick by every `build-usb.sh` run, so changing it needs no ISO rebuild. Names are checked against the repositories before the disk is touched.
 
-The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `zram-generator`, the `KERNELS`, CPU microcode, `btrfs-progs` (btrfs root), `openssh` (`SSH_AUTHORIZED_KEYS` set), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `plasmalogin` (the login screen) and `bluetooth` if they are installed.
+The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `openssh`, `zram-generator`, the `KERNELS`, CPU microcode, `btrfs-progs` (btrfs root), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `sshd`, and `plasmalogin` (the login screen) and `bluetooth` if they are installed.
 
 Only add packages the machine needs to boot to a usable desktop on this hardware. Apps belong in the config, which applies without a reinstall ([what goes in the config](../config/README.md#what-goes-in-the-config)).
 
@@ -314,7 +308,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 |---|---|
 | No boot entry in the firmware menu | The fallback `\EFI\BOOT\BOOTX64.EFI` is used. Run `sudo bootctl install` |
 | Wi-Fi not connected | `nmcli device wifi connect SSID password PASS`. Profile: `/etc/NetworkManager/system-connections/autoinstall-wifi.nmconnection` |
-| SSH refused | Key-only by default. Check `~/.ssh/authorized_keys`; the install log shows how many keys were installed |
+| SSH refused | Log in as `USER_NAME` with its password (root is locked and can't log in over SSH) |
 | First-boot hook fails | `journalctl -u llangvilla-firstboot.service -b`. Clone errors are the hook's (network, URL, branch); later errors are the [config's](../config/README.md#troubleshooting) |
 | First boot is slow | Expected: the config runs before the login screen, with no time limit. Don't power off. Watch it on the console, over SSH or on `Ctrl+Alt+F2` (`journalctl -fu llangvilla-firstboot.service`) |
 | `First-boot configuration FAILED` on the console or at SSH login | See `/var/log/llangvilla/` and `journalctl -u llangvilla-firstboot.service -b`. Fix, then reboot to retry; the notice goes away after a successful run |
@@ -329,9 +323,9 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
   | Password hash | `arch-autoinstall/autoinstall.env` (`PASSWORD_HASH`) |
 
 - `.gitignore` excludes `autoinstall.env`, `*.iso` and `*.qcow2`. A password hash can be cracked offline, so never commit one.
-- No SSH server unless `SSH_AUTHORIZED_KEYS` has a key; then it is key-only, never passwords.
+- SSH is on, with password login (Arch's stock `sshd` settings), so it is only as strong as `USER_NAME`'s password: use a strong one you don't use elsewhere. Root can't log in over SSH. Only the LAN can reach it (behind the router's NAT), and the firewall rate-limits it.
 - Arch has no firewall by default; the config adds one (ufw: incoming blocked, SSH rate-limited; [config](../config/README.md)).
-- The VM tests use a throwaway password and key, kept in `~/.cache/llangvilla/vm/`.
+- The VM tests use a throwaway password, kept in `~/.cache/llangvilla/vm/`.
 
 ## Limitations
 

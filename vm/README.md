@@ -33,7 +33,7 @@ vm/test-vm.sh [COMMAND] [OPTIONS]
 | `boot` | Boot the installed disk in a window. Changes persist until the next `install` |
 | `ssh [ARGS]` | SSH into a VM started with `boot`; extra arguments run as a command |
 | `live` | Boot the ISO alone with a scratch disk; the installer stops at a root shell |
-| `clean` | Delete the VM disk, firmware variables, stick image and test key. Logs are kept |
+| `clean` | Delete the VM disk, firmware variables, and stick image. Logs are kept |
 
 ### Options
 
@@ -66,7 +66,7 @@ The test `autoinstall.env` is the template with these overrides:
 
 - `TARGET_DISK=auto` and `CONFIRM_SECONDS=0`;
 - `ON_FAILURE=poweroff`, so a failure ends the VM instead of waiting at a shell;
-- the test password hash and a generated SSH key;
+- the test password hash (the test logs in over SSH with that password);
 - `CONFIG_REPO_URL` pointing at a snapshot of the working tree, served to the VM (`CONFIG_REPO_URL=''` with `--no-firstboot`).
 
 The working tree's `install.sh` and `packages.txt` go on the stick, and the ISO's installer hands over to that `install.sh`, so installer changes need no ISO rebuild.
@@ -82,7 +82,6 @@ The working tree's `install.sh` and `packages.txt` go on the stick, and the ISO'
 - NetworkManager, sshd and the display manager are active, and the login screen is up (a logind greeter session)
 - root is locked
 - the Wi-Fi profile has mode 600
-- SSH refuses passwords (checked from the host)
 - the first-boot hook ran (unless `--no-firstboot`): its done marker and `/opt/llangvilla` exist, and there is no failure notice. `check` waits for the hook, and stops early with its journal and the newest `apply.sh` log if it fails
 
 If a base check fails, `all` still runs the config phase and fails at the end, so one run reports both.
@@ -137,7 +136,7 @@ All under `~/.cache/llangvilla/vm/`:
 |---|---|
 | `disk.qcow2`, `OVMF_VARS.fd` | Installed VM disk and its UEFI variables |
 | `stick.img`, `autoinstall.env` | Test stick image and its env (mode 600) |
-| `id_ed25519`, `id_ed25519.pub` | Test SSH key |
+| `askpass` | Hands the test password to `ssh` |
 | `live-disk.qcow2`, `OVMF_VARS.live.fd` | Scratch disk for `live` |
 | `logs/<timestamp>/` | Installer logs copied from the test stick |
 

@@ -17,14 +17,6 @@ fail() { printf '  \e[31m✖\e[0m %s: %s\n' "$1" "$2"; fails=1; }
 check() { local name=$1; shift; if out=$("$@" 2>&1 </dev/null); then pass "$name"; else fail "$name" "${out:-failed}"; fi; }
 s() { printf '%s\n' "$PW" | sudo -S -p '' "$@"; }
 root_locked()  { s passwd -S root | awk '{exit $2 != "L"}'; }
-# On failure, show what sshd decided and which files set it.
-sshd_no_pw() {
-  s sshd -T | grep -qix 'passwordauthentication no' && return 0   # OpenSSH 10 prints CamelCase
-  s sshd -T 2>&1 | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|usepam) '
-  s grep -HnEi '^[[:space:]]*(include|passwordauthentication|kbdinteractiveauthentication|usepam|match)' \
-    /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf
-  return 1
-}
 wifi_profile() { [[ $(s stat -c %a /etc/NetworkManager/system-connections/autoinstall-wifi.nmconnection) == 600 ]]; }
 # Any display manager registers its login screen with logind as a "greeter" session.
 greeter_session() {
@@ -60,7 +52,6 @@ check "zram swap is on"            bash -c 'swapon --show=NAME --noheadings | gr
 check "zswap is off (kernel command line)" grep -qw zswap.enabled=0 /proc/cmdline
 check "NetworkManager is active"   systemctl is-active NetworkManager
 check "sshd is active"             systemctl is-active sshd
-check "sshd refuses passwords"     sshd_no_pw
 check "display manager is active ($(systemctl show -p Id --value display-manager.service 2>/dev/null))" \
   systemctl is-active display-manager.service
 check "login screen is up (a logind greeter session)" greeter_session

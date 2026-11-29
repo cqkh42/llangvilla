@@ -71,14 +71,10 @@ load_env() {
   : "${HOST_NAME:=archlinux}" "${TIMEZONE:=UTC}" "${LOCALE:=en_US.UTF-8}" "${KEYMAP:=us}" "${X11_KEYMAP:=}"
   : "${KERNELS:=linux}" "${EXTRA_PACKAGES:=}"
   : "${USER_NAME:=}" "${REAL_NAME:=}" "${PASSWORD_HASH:=}" "${LOCK_ROOT:=1}"
-  : "${SSH_AUTHORIZED_KEYS:=}"
   : "${CONFIG_REPO_URL:=}" "${CONFIG_REPO_BRANCH:=}" "${CONFIG_ENTRYPOINT:=config/apply.sh}"
   : "${FIRSTBOOT_REBOOT_AFTER:=1}"
   : "${ON_FAILURE:=shell}"
 }
-
-# SSH is installed only when keys are given (SSH_AUTHORIZED_KEYS).
-ssh_on() { [[ -n ${SSH_AUTHORIZED_KEYS//[[:space:]]/} ]]; }
 
 # Collect every problem with the loaded settings, print them all, return 1 if any.
 check_config() {
@@ -110,10 +106,6 @@ check_config() {
     errs+=("LOCALE '$LOCALE' is not a supported locale")
   fi
   [[ -n ${KERNELS// /} ]] || errs+=("KERNELS must name at least one kernel (e.g. 'linux linux-lts')")
-  while IFS= read -r line; do
-    [[ -z ${line//[[:space:]]/} || $line =~ ^(ssh-|ecdsa-|sk-) ]] \
-      || errs+=("SSH_AUTHORIZED_KEYS: not a public key: ${line:0:40}")
-  done <<<"$SSH_AUTHORIZED_KEYS"
 
   if [[ -n $WIFI_SSID ]]; then
     (( ${#WIFI_PSK} >= 8 && ${#WIFI_PSK} <= 63 )) || [[ $WIFI_PSK =~ ^[0-9A-Fa-f]{64}$ ]] \
@@ -248,7 +240,7 @@ pacman -Sy --noconfirm --needed archlinux-keyring || die "Could not refresh the 
 # ---------------------------------------------------------------- 4. package list (checked BEFORE erasing anything)
 # mkinitcpio is named explicitly: with --noconfirm pacman would pick the first
 # 'initramfs' provider, which is not necessarily mkinitcpio.
-PKGS=(base linux-firmware mkinitcpio sudo networkmanager zram-generator)
+PKGS=(base linux-firmware mkinitcpio sudo networkmanager openssh zram-generator)
 read -ra kernels <<<"$KERNELS"
 PKGS+=("${kernels[@]}")
 UCODE=""
@@ -256,7 +248,6 @@ if grep -q GenuineIntel /proc/cpuinfo; then UCODE=intel-ucode; fi
 if grep -q AuthenticAMD /proc/cpuinfo; then UCODE=amd-ucode; fi
 [[ -n $UCODE ]] && PKGS+=("$UCODE")
 PKGS+=(btrfs-progs)
-ssh_on && PKGS+=(openssh)
 [[ -n $CONFIG_REPO_URL ]] && PKGS+=(git)
 read -ra extra <<<"$EXTRA_PACKAGES"
 PKGS+=("${extra[@]}")
@@ -438,21 +429,6 @@ if [[ -n $WIFI_SSID ]]; then
   chmod 600 "$nm_dir/autoinstall-wifi.nmconnection"
 fi
 
-# SSH, only when keys are given: the keys, and key-only login
-if ssh_on; then
-  ssh_dir=$T/home/$USER_NAME/.ssh
-  install -d -m 700 "$ssh_dir"
-  grep -E '^(ssh-|ecdsa-|sk-)' <<<"$SSH_AUTHORIZED_KEYS" > "$ssh_dir/authorized_keys"
-  chmod 600 "$ssh_dir/authorized_keys"
-  in_target chown -R "$USER_NAME:$USER_NAME" "/home/$USER_NAME/.ssh" || die "chown of ~/.ssh failed."
-  say "Installed $(wc -l < "$ssh_dir/authorized_keys") SSH key(s) for $USER_NAME."
-  grep -q '^Include /etc/ssh/sshd_config.d/\*\.conf' "$T/etc/ssh/sshd_config" \
-    || sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' "$T/etc/ssh/sshd_config"
-  install -d -m 755 "$T/etc/ssh/sshd_config.d"
-  printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' \
-    > "$T/etc/ssh/sshd_config.d/10-autoinstall.conf"
-fi
-
 # First-boot hook: hand over to the config (part 2). The installer knows only how
 # to fetch the repo and which script to run; what that script does is the repo's
 # business. The checkout stays at /opt/llangvilla for later re-runs.
@@ -532,8 +508,7 @@ EOF
 fi
 
 # Services
-UNITS=(NetworkManager.service systemd-timesyncd.service fstrim.timer systemd-boot-update.service)
-ssh_on && UNITS+=(sshd.service)
+UNITS=(NetworkManager.service sshd.service systemd-timesyncd.service fstrim.timer systemd-boot-update.service)
 [[ -n $CONFIG_REPO_URL ]] && UNITS+=(NetworkManager-wait-online.service llangvilla-firstboot.service)
 for u in plasmalogin.service bluetooth.service; do has_unit "$u" && UNITS+=("$u"); done
 in_target systemctl enable "${UNITS[@]}" || die "Enabling services failed: ${UNITS[*]}"
