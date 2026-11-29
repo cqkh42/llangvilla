@@ -92,7 +92,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 15. Dependency bumps: Dependabot wherever it can, an upstream check for the rest
 
-**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31).
+**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31). Since 36 all three merge themselves into `develop`.
 
 **Why:** as little hand-work as possible, with a person's review where a bump changes what the machine runs. Colloid could go to Dependabot only as git submodules, which track branch heads rather than release tags and change how first boot fetches the repo.
 
@@ -118,7 +118,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 20. The VM test runs on pull requests
 
-**Decision:** `vm-test.yml` runs on every PR that touches `installer/`, `config/` or `vm/`, Dependabot's Nix bumps included, as well as weekly and on demand ([#38](https://github.com/cqkh42/llangvilla/issues/38)). Replaces the "start it on the branch" step of 15 for Nix bumps.
+**Decision:** `vm-test.yml` runs on every PR that touches `installer/`, `config/` or `vm/`, Dependabot's Nix bumps included, as well as weekly and on demand ([#38](https://github.com/cqkh42/llangvilla/issues/38)). Replaces the "start it on the branch" step of 15 for Nix bumps. Replaced by 36: it runs on releases.
 
 **Why:** lint was the only automatic check, and every VM run had been started by hand. Twenty minutes on a free runner is cheap next to a broken first boot.
 
@@ -199,6 +199,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 33. A branch rule on main: the checks must pass; auto-merge
 
+*Replaced by 36.*
+
 **Decision:** a ruleset on `main` requires the Lint jobs (`shellcheck`, `config`, `home`) and the VM test (`vm-install`) to pass before a pull request merges, and the repo allows auto-merge, so a PR can be queued to squash-merge once they pass. Branches don't have to be up to date with `main` first. Repository admins can bypass the rule, so a direct push to `main` still works. The VM test workflow now starts on every pull request, and its `changes` job skips `vm-install` when nothing outside Markdown changed in `installer/`, `config/`, `vm/` or the workflow itself.
 
 **Why:** auto-merge only waits for required checks; with none, GitHub won't queue a PR whose checks are still running. A required check from a workflow filtered out by `paths` never reports, so a docs-only PR would wait forever; a skipped job counts as passed. The Dependabot follow-up merges through the API when Lint passes, which now also needs `vm-install`'s skip to have reported; the `changes` job takes seconds and Lint about a minute.
@@ -214,3 +216,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the cursor is Phinger light (`phinger-cursors-light`, white), 24 px, set in `theme.json`. The `theme` role downloads Phinger's release archive, pinned by tag and SHA-256 in its defaults, and unpacks only that variant into `/usr/share/icons`. The Colloid cursors and the checkout of the Colloid icon repo, kept only for them since decision 29, are removed. The upstream check watches Phinger's releases and computes the new archive's SHA-256.
 
 **Why:** the Colloid cursor's flat-cut shapes weren't liked; Phinger was picked from a side-by-side of Colloid, Breeze, Bibata and Phinger. Phinger isn't in the Arch repos, and its repo holds only the SVGs (building needs its own toolchain), so the release archive is used; upstream publishes no hashes, so the pin carries one. White, like the Colloid cursor it replaces, stands out on the dark desktop.
+
+## 36. `develop` for work, `main` for releases
+
+**Decision:** every commit on `main` is a release: the machine clones and pulls `main` (unchanged). Work, Dependabot included, goes to `develop` by squash-merged PR once lint passes. A release is a PR from `develop` into `main`, merged as a merge commit, with the VM test as a required check; it runs on every PR into `main` and no longer on PRs into `develop`. Two rulesets enforce it with no bypass. Nix bumps now merge themselves like the others, replacing that part of 15 and 20. Replaces 33: no admin bypass, no squash into `main`, and no `changes` job, since every PR into `main` is a release and gets the full test ([#39](https://github.com/cqkh42/llangvilla/issues/39)). `main` stays the default branch, as the installer clones it and scheduled workflows run there; PRs have to pick `develop` as their base.
+
+**Why:** merging was inconsistent: the VM test wasn't required, so after twenty minutes' wait PRs were merged with it red or unfinished (#50, with the VM test failing), and once it was required (33), by an admin bypass. Work PRs still waited twenty minutes for a test of one change rather than of what the machine would run. Small changes should merge quickly; what the machine runs should be tested as a whole. A `stable` branch that `apply.sh` tracked, fast-forwarded automatically after a green run on `main`, did the same with a new branch, a promote workflow and a change to `apply.sh`; a merge queue is for many people merging at once and would put the twenty minutes on every merge. Merge commits keep `develop` and `main` on one history, so releases never conflict.

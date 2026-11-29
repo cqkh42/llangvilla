@@ -2,9 +2,9 @@ name: Lint
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-  workflow_dispatch:   # the Dependabot follow-up starts it on main after a merge
+  workflow_dispatch:   # the Dependabot follow-up starts it on develop after a merge
 
 permissions:
   contents: read

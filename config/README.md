@@ -274,8 +274,9 @@ There is one machine, so a retiring task only has to stay until it has applied o
 
 1. Edit the role, or add one and list it in `site.yml`.
 2. Lint: `make lint-yaml lint-ansible`, and `make lint-nix` for `config/home` ([the make targets](../README.md#development)).
-3. Test against the working tree: `make vm-config` on an existing test VM, then `vm/test-vm.sh boot` to look at it ([vm](../vm/README.md)). The PR runs the full VM test.
-4. Merge, then run `sudo /opt/llangvilla/config/apply.sh` on the machine (`--dry-run` first to see what it will do).
+3. Test against the working tree: `make vm-config` on an existing test VM, then `vm/test-vm.sh boot` to look at it ([vm](../vm/README.md)).
+4. Open a PR into `develop` and merge it once lint passes. The full VM test runs when `develop` is released to `main` ([maintenance: Releases](../docs/maintenance.md#releases)).
+5. After the release, run `sudo /opt/llangvilla/config/apply.sh` on the machine (`--dry-run` first to see what it will do).
 
 ## Troubleshooting
 
