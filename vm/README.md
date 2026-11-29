@@ -77,7 +77,7 @@ The working tree's `install.sh` and `packages.txt` go on the stick, and the ISO'
 - sudo works for the test user
 - hostname, full name, timezone and locale match the env
 - btrfs root on `@`; `/home`, `/var/log`, `/var/cache/pacman/pkg` and `/.snapshots` are mounted; fstab has no `subvolid=`
-- `/boot` is the vfat ESP; systemd-boot is installed with an entry and a kernel for each of `KERNELS`
+- `/boot` is the vfat ESP; systemd-boot is installed with an entry and a kernel for each of `linux` and `linux-lts`
 - zram swap is active, and zswap is off on the kernel command line
 - NetworkManager, sshd and the display manager are active, and the login screen is up (a logind greeter session)
 - root is locked

@@ -199,7 +199,6 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 | `LOCALE` | `en_GB.UTF-8` | Must be in `/etc/locale.gen` |
 | `KEYMAP` | `uk` | Console keymap |
 | `X11_KEYMAP` | `gb` | Keyboard layout for the login screen and Plasma |
-| `KERNELS` | `linux linux-lts` | Space-separated; the first is the default boot entry |
 | `EXTRA_PACKAGES` | `''` | Added to `packages.txt` for this machine |
 
 **User**
@@ -230,7 +229,7 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 
 The base package list, one or more names per line, with `#` comments. It is copied onto the stick by every `build-usb.sh` run, so changing it needs no ISO rebuild. Names are checked against the repositories before the disk is touched.
 
-The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `openssh`, `zram-generator`, the `KERNELS`, CPU microcode, `btrfs-progs` (btrfs root), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `sshd`, and `plasmalogin` (the login screen) and `bluetooth` if they are installed.
+The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `openssh`, `zram-generator`, `linux` and `linux-lts` (with `linux` as the default boot entry), CPU microcode, `btrfs-progs` (btrfs root), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `sshd`, and `plasmalogin` (the login screen) and `bluetooth` if they are installed.
 
 Only add packages the machine needs to boot to a usable desktop on this hardware. Apps belong in the config, which applies without a reinstall ([what goes in the config](../config/README.md#what-goes-in-the-config)).
 
@@ -293,7 +292,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 |---|---|
 | `Could not find arch-autoinstall/autoinstall.env` | Run `lsblk -f` and mount the exFAT data partition (or Ventoy's `/dev/mapper/…` device) on `/mnt/usbdata`. Check the folder is named `arch-autoinstall` |
 | `autoinstall.env has problems` | Fix the listed settings |
-| `Some packages … do not exist` | Typo or renamed package in `packages.txt`, `EXTRA_PACKAGES` or `KERNELS`. The pacman error names it |
+| `Some packages … do not exist` | Typo or renamed package in `packages.txt` or `EXTRA_PACKAGES`. The pacman error names it |
 | `No wireless interface found` | Missing firmware or unsupported chip. Install over Ethernet |
 | `No internet over Wi-Fi` | Wrong SSID or password, or quoting. WPA3-only networks are unsupported |
 | `Could not refresh the Arch keyring` | Clock or mirror problem. Check `timedatectl`, then re-run |

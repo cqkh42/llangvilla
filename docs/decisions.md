@@ -234,3 +234,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the installer always installs `openssh` and enables `sshd` with Arch's stock settings, so `USER_NAME` logs in with a password; root can't. There are no SSH settings: `ENABLE_SSH`, `SSH_KEYS_URL` (the install-time key fetch), `SSH_AUTHORIZED_KEYS` and `SSH_PASSWORD_AUTH` are gone, with the key-only drop-in and its fallback. The VM test logs in with its test password, through `SSH_ASKPASS` ([#90](https://github.com/cqkh42/llangvilla/issues/90)).
 
 **Why:** SSH is rarely used on this machine, but the VM test needs it, so one path for both is the least code, and the test then checks what the machine runs. Four settings, a network fetch that could fail and a silent fallback to passwords were there for key login nobody needed. The cost is an `sshd` on the LAN that is only as strong as the login password, behind the router's NAT and the firewall's SSH rate limit (11), which now has something to protect. This is the one listening service that isn't a deliberate choice per service, unlike the rest of 11.
+
+## 39. Two kernels, not a setting
+
+**Decision:** the installer always installs `linux` and `linux-lts`, with a systemd-boot entry for each and `linux` as the default. `KERNELS` is no longer a setting ([#85](https://github.com/cqkh42/llangvilla/issues/85)).
+
+**Why:** the LTS entry is the one undo that covers `/boot`: the ESP is FAT and outside the btrfs snapshots (10), so a mainline kernel that won't boot is otherwise a trip to the stick and `arch-chroot`. It costs about 150 MB and a second initramfs build per kernel upgrade. Nobody needed another set of kernels, so a free-form list with its validation was a setting with one value.

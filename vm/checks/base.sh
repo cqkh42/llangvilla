@@ -8,7 +8,7 @@
 # shellcheck disable=SC2329
 # No pipefail: checks like `cmd | grep -q` must not fail when grep exits early.
 set -u
-: "${PW:?}" "${EXP_HOST:?}" "${EXP_USER:?}" "${EXP_REAL:?}" "${EXP_TZ:?}" "${EXP_LOCALE:?}" "${EXP_KERNELS:?}"
+: "${PW:?}" "${EXP_HOST:?}" "${EXP_USER:?}" "${EXP_REAL:?}" "${EXP_TZ:?}" "${EXP_LOCALE:?}"
 : "${EXP_WIFI?}" "${EXP_FIRSTBOOT?}" "${EXP_LOCK_ROOT:?}"   # WIFI, FIRSTBOOT may be empty
 fails=0
 pass() { printf '  \e[32m✔\e[0m %s\n' "$1"; }
@@ -42,7 +42,7 @@ for m in /home /var/log /var/cache/pacman/pkg /.snapshots; do check "$m is mount
 check "fstab has no subvolid="     bash -c '! grep -q subvolid= /etc/fstab'
 check "/boot is the vfat ESP"      test "$(findmnt -no FSTYPE /boot)" = vfat
 check "systemd-boot is installed"  s bootctl is-installed
-for k in $EXP_KERNELS; do
+for k in linux linux-lts; do
   check "boot entry for $k"        s test -f "/boot/loader/entries/arch-$k.conf"
   check "kernel image for $k"      s test -f "/boot/vmlinuz-$k"
 done
