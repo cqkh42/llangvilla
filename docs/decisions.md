@@ -136,7 +136,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 23. Removing things is explicit
 
-**Decision:** `packages_remove` for packages; a `state: absent` task, kept until the machine has applied it, for a role's files. The theme role clears old files when a pin changes. App-like packages moved from the base to the config, where they can be removed ([#43](https://github.com/cqkh42/llangvilla/issues/43)).
+**Decision:** `packages_remove` for packages; a `state: absent` task, kept until the machine has applied it, for a role's files. The theme role clears old files when a pin changes. App-like packages moved from the base to the config, where they can be removed ([#43](https://github.com/cqkh42/llangvilla/issues/43)). The VM test of `packages_remove` and the retired Colloid tasks were dropped before the first install ([#84](https://github.com/cqkh42/llangvilla/issues/84)).
 
 **Why:** Ansible only converges on what it mentions; a package taken out of a list stayed installed for good, and anything in the base stayed until a reinstall.
 
