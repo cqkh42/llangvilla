@@ -471,9 +471,9 @@ do_check() {
 
   step "Checking the base system"
   # Expected values go in as environment variables; the checks run on the VM.
-  printf -v remote 'PW=%q EXP_HOST=%q EXP_USER=%q EXP_REAL=%q EXP_TZ=%q EXP_LOCALE=%q EXP_KERNELS=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q EXP_LOCK_ROOT=%q bash -s' \
+  printf -v remote 'PW=%q EXP_HOST=%q EXP_USER=%q EXP_REAL=%q EXP_TZ=%q EXP_LOCALE=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q EXP_LOCK_ROOT=%q bash -s' \
     "$test_password" "$(env_value HOST_NAME)" "$vm_user" "$(env_value REAL_NAME)" \
-    "$(env_value TIMEZONE)" "$(env_value LOCALE)" "$(env_value KERNELS linux)" \
+    "$(env_value TIMEZONE)" "$(env_value LOCALE)" \
     "$(env_value WIFI_SSID)" "$(env_value CONFIG_REPO_URL)" "$(env_value LOCK_ROOT 1)"
   # shellcheck disable=SC2029  # expanding on the client side is the point
   # Up to 5 minutes for systemd to settle, 1 for the login screen.

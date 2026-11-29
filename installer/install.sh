@@ -69,7 +69,7 @@ load_env() {
   : "${WIFI_SSID:=}" "${WIFI_PSK:=}" "${WIFI_HIDDEN:=0}"
   : "${TARGET_DISK:=auto}" "${CONFIRM_SECONDS:=30}" "${NONBLANK_DISK:=ask}"
   : "${HOST_NAME:=archlinux}" "${TIMEZONE:=UTC}" "${LOCALE:=en_US.UTF-8}" "${KEYMAP:=us}" "${X11_KEYMAP:=}"
-  : "${KERNELS:=linux}" "${EXTRA_PACKAGES:=}"
+  : "${EXTRA_PACKAGES:=}"
   : "${USER_NAME:=}" "${REAL_NAME:=}" "${PASSWORD_HASH:=}" "${LOCK_ROOT:=1}"
   : "${CONFIG_REPO_URL:=}" "${CONFIG_REPO_BRANCH:=}" "${CONFIG_ENTRYPOINT:=config/apply.sh}"
   : "${FIRSTBOOT_REBOOT_AFTER:=1}"
@@ -105,7 +105,6 @@ check_config() {
   if [[ -f /usr/share/i18n/SUPPORTED ]] && ! grep -q "^${LOCALE} " /usr/share/i18n/SUPPORTED; then
     errs+=("LOCALE '$LOCALE' is not a supported locale")
   fi
-  [[ -n ${KERNELS// /} ]] || errs+=("KERNELS must name at least one kernel (e.g. 'linux linux-lts')")
 
   if [[ -n $WIFI_SSID ]]; then
     (( ${#WIFI_PSK} >= 8 && ${#WIFI_PSK} <= 63 )) || [[ $WIFI_PSK =~ ^[0-9A-Fa-f]{64}$ ]] \
@@ -241,7 +240,9 @@ pacman -Sy --noconfirm --needed archlinux-keyring || die "Could not refresh the 
 # mkinitcpio is named explicitly: with --noconfirm pacman would pick the first
 # 'initramfs' provider, which is not necessarily mkinitcpio.
 PKGS=(base linux-firmware mkinitcpio sudo networkmanager openssh zram-generator)
-read -ra kernels <<<"$KERNELS"
+# Two kernels: the LTS entry is the way back if a mainline upgrade breaks booting,
+# since /boot (FAT) is outside the btrfs snapshots. The first is the default entry.
+kernels=(linux linux-lts)
 PKGS+=("${kernels[@]}")
 UCODE=""
 if grep -q GenuineIntel /proc/cpuinfo; then UCODE=intel-ucode; fi
@@ -261,7 +262,7 @@ say "Checking that all ${#PKGS[@]} packages exist in the repositories..."
 mkdir -p "$WORK/pacdb/local"
 ln -sfn /var/lib/pacman/sync "$WORK/pacdb/sync"
 if ! pacman -Sp --noconfirm --dbpath "$WORK/pacdb" --print-format '%n' "${PKGS[@]}" >/dev/null; then
-  die "Some packages in packages.txt / EXTRA_PACKAGES / KERNELS do not exist (see the error above). Nothing has been erased."
+  die "Some packages in packages.txt / EXTRA_PACKAGES do not exist (see the error above). Nothing has been erased."
 fi
 
 # ---------------------------------------------------------------- 5. choose and confirm the target disk
@@ -284,7 +285,7 @@ if [[ $TARGET_DISK == auto ]]; then TARGET=$(pick_disk); else TARGET=$(readlink 
 [[ $TARGET != "$USB_DISK" ]] || die "Refusing to install onto the USB stick itself."
 [[ $(lsblk -dno TYPE "$TARGET") == disk ]] || die "$TARGET is not a whole disk."
 
-say "PLAN: host '$HOST_NAME', user '$USER_NAME', btrfs root, kernels: $KERNELS, ${#PKGS[@]} packages"
+say "PLAN: host '$HOST_NAME', user '$USER_NAME', btrfs root, kernels: ${kernels[*]}, ${#PKGS[@]} packages"
 say "TARGET DISK: $TARGET"
 lsblk -o NAME,SIZE,MODEL,SERIAL,TRAN,FSTYPE,LABEL "$TARGET"
 

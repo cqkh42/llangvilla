@@ -1,6 +1,6 @@
 # The clean-slate base pacstrap installs on the OptiPlex, on top of what install.sh
-# always adds: base linux-firmware sudo networkmanager openssh zram-generator, the KERNELS
-# from autoinstall.env, CPU microcode, btrfs-progs (btrfs root), git
+# always adds: base linux-firmware sudo networkmanager openssh zram-generator, linux
+# and linux-lts, CPU microcode, btrfs-progs (btrfs root), git
 # (CONFIG_REPO_URL set) and EXTRA_PACKAGES.
 #
 # Only what the machine needs to boot to a usable desktop on this hardware belongs
