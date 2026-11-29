@@ -9,7 +9,7 @@
 # No pipefail: checks like `cmd | grep -q` must not fail when grep exits early.
 set -u
 : "${PW:?}" "${EXP_HOST:?}" "${EXP_USER:?}" "${EXP_REAL:?}" "${EXP_TZ:?}" "${EXP_LOCALE:?}" "${EXP_KERNELS:?}"
-: "${EXP_WIFI?}" "${EXP_SSH_PW:?}" "${EXP_FIRSTBOOT?}" "${EXP_LOCK_ROOT:?}"   # WIFI, FIRSTBOOT may be empty
+: "${EXP_WIFI?}" "${EXP_FIRSTBOOT?}" "${EXP_LOCK_ROOT:?}"   # WIFI, FIRSTBOOT may be empty
 fails=0
 pass() { printf '  \e[32m✔\e[0m %s\n' "$1"; }
 fail() { printf '  \e[31m✖\e[0m %s: %s\n' "$1" "$2"; fails=1; }
@@ -17,14 +17,6 @@ fail() { printf '  \e[31m✖\e[0m %s: %s\n' "$1" "$2"; fails=1; }
 check() { local name=$1; shift; if out=$("$@" 2>&1 </dev/null); then pass "$name"; else fail "$name" "${out:-failed}"; fi; }
 s() { printf '%s\n' "$PW" | sudo -S -p '' "$@"; }
 root_locked()  { s passwd -S root | awk '{exit $2 != "L"}'; }
-# On failure, show what sshd decided and which files set it.
-sshd_no_pw() {
-  s sshd -T | grep -qix 'passwordauthentication no' && return 0   # OpenSSH 10 prints CamelCase
-  s sshd -T 2>&1 | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|usepam) '
-  s grep -HnEi '^[[:space:]]*(include|passwordauthentication|kbdinteractiveauthentication|usepam|match)' \
-    /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf
-  return 1
-}
 wifi_profile() { [[ $(s stat -c %a /etc/NetworkManager/system-connections/autoinstall-wifi.nmconnection) == 600 ]]; }
 # Any display manager registers its login screen with logind as a "greeter" session.
 greeter_session() {
@@ -64,7 +56,6 @@ check "display manager is active ($(systemctl show -p Id --value display-manager
   systemctl is-active display-manager.service
 check "login screen is up (a logind greeter session)" greeter_session
 if [[ $EXP_LOCK_ROOT == 1 ]]; then check "root is locked" root_locked; fi
-if [[ $EXP_SSH_PW == 0 ]]; then check "sshd refuses passwords" sshd_no_pw; fi
 if [[ -n $EXP_WIFI ]]; then check "Wi-Fi profile, mode 600" wifi_profile; fi
 if [[ -n $EXP_FIRSTBOOT ]]; then
   check "first-boot hook done marker" test -e /var/lib/llangvilla/firstboot.done

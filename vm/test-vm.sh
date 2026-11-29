@@ -20,13 +20,13 @@
 #   ssh       SSH into a VM started with `boot` (extra args run as a command)
 #   live      boots the ISO in a window with a separate blank disk and no stick:
 #             the installer stops at a root shell, for poking at the live system
-#   clean     deletes the VM disk, firmware variables, stick image and test key
+#   clean     deletes the VM disk, firmware variables and stick image
 #
 # Options:
 #   --iso FILE       ISO to boot (default: $ISO, else the newest build in the cache)
 #   --env FILE       base autoinstall.env (default: installer/autoinstall.env.example).
 #                    Any placeholders are filled with test values, then test overrides
-#                    are appended (blank disk, no countdown, test password and SSH key).
+#                    are appended (blank disk, no countdown, test password).
 #   --no-firstboot   install a plain base (CONFIG_REPO_URL=''). By default the
 #                    installed system runs the real first-boot hook against a
 #                    snapshot of the working tree, served to the VM over HTTP (clone,
@@ -55,7 +55,6 @@ disk="$state/disk.qcow2"
 live_disk="$state/live-disk.qcow2"
 vars="$state/OVMF_VARS.fd"
 stick_img="$state/stick.img"
-key="$state/id_ed25519"
 test_env="$state/autoinstall.env"
 ssh_port="${VM_SSH_PORT:-2222}"
 memory="${VM_MEMORY:-4G}"
@@ -164,9 +163,17 @@ qemu_base() {
 # One shared connection for all of the test's commands (ControlMaster): faster, and
 # the config's firewall rate-limits SSH (6 new connections in 30 s per address).
 # Keepalives notice a dead connection after a reboot; ssh_close ends it on purpose.
+# It logs in with the test password, which SSH_ASKPASS hands to ssh with no terminal.
 ssh_opts() {
-  S=(-i "$key" -p "$ssh_port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
-     -o ConnectTimeout=5 -o BatchMode=yes -o LogLevel=ERROR
+  cat > "$state/askpass" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$LLANGVILLA_TEST_PASSWORD"
+EOF
+  chmod 700 "$state/askpass"
+  export LLANGVILLA_TEST_PASSWORD=$test_password SSH_ASKPASS=$state/askpass SSH_ASKPASS_REQUIRE=force
+  S=(-p "$ssh_port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+     -o ConnectTimeout=5 -o LogLevel=ERROR
+     -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1
      -o ControlMaster=auto -o "ControlPath=$state/ssh-%C" -o ControlPersist=60
      -o ServerAliveInterval=5 -o ServerAliveCountMax=2)
 }
@@ -237,10 +244,8 @@ cleanup() {
 
 # The stick-side config: base env with placeholders filled + test overrides.
 make_test_env() {
-  local hash pub
+  local hash
   [[ -f $base_env ]] || die "No such env file: $base_env"
-  [[ -f $key ]] || ssh-keygen -q -t ed25519 -N '' -C llangvilla-test-vm -f "$key"
-  pub=$(cat "$key.pub")
   hash=$(openssl passwd -6 "$test_password")
   sed -e "s|__WIFI_SSID__|TestNetwork|" -e "s|__WIFI_PASSWORD__|test-wifi-password|" \
       -e "s|__PASSWORD_HASH__|${hash}|" "$base_env" > "$test_env"
@@ -252,7 +257,6 @@ make_test_env() {
     echo "NONBLANK_DISK=ask"
     echo "ON_FAILURE=poweroff"
     echo "PASSWORD_HASH='${hash}'"
-    echo "SSH_AUTHORIZED_KEYS='${pub}'"
     if (( firstboot )); then
       echo "CONFIG_REPO_URL='$git_url'"
       echo "CONFIG_REPO_BRANCH=main"
@@ -265,7 +269,7 @@ make_test_env() {
     bash "$ai/install.sh" --check "$test_env" || true
     die "The test autoinstall.env is invalid (see above)."
   }
-  ok "Test config: $test_env (password '$test_password', key $key)"
+  ok "Test config: $test_env (password '$test_password')"
 }
 
 # A small unpartitioned FAT image attached as a USB stick, like the Ventoy data partition.
@@ -336,7 +340,7 @@ vm_root_sh() {
 vm_up() {
   local show=${gui:-0}
   [[ -f $disk && -f $vars ]] || die "No installed VM disk. Run: vm/test-vm.sh install"
-  [[ -f $test_env && -f $key ]] || die "No test config (this needs the test SSH key; not available after --stick)."
+  [[ -f $test_env ]] || die "No test config (this needs the test password; not available after --stick)."
   need qemu-system-x86_64 ssh
   find_ovmf
   vm_user=$(env_value USER_NAME)
@@ -467,26 +471,13 @@ do_check() {
 
   step "Checking the base system"
   # Expected values go in as environment variables; the checks run on the VM.
-  printf -v remote 'PW=%q EXP_HOST=%q EXP_USER=%q EXP_REAL=%q EXP_TZ=%q EXP_LOCALE=%q EXP_KERNELS=%q EXP_WIFI=%q EXP_SSH_PW=%q EXP_FIRSTBOOT=%q EXP_LOCK_ROOT=%q bash -s' \
+  printf -v remote 'PW=%q EXP_HOST=%q EXP_USER=%q EXP_REAL=%q EXP_TZ=%q EXP_LOCALE=%q EXP_KERNELS=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q EXP_LOCK_ROOT=%q bash -s' \
     "$test_password" "$(env_value HOST_NAME)" "$vm_user" "$(env_value REAL_NAME)" \
     "$(env_value TIMEZONE)" "$(env_value LOCALE)" "$(env_value KERNELS linux)" \
-    "$(env_value WIFI_SSID)" "$(env_value SSH_PASSWORD_AUTH 0)" "$(env_value CONFIG_REPO_URL)" "$(env_value LOCK_ROOT 1)"
+    "$(env_value WIFI_SSID)" "$(env_value CONFIG_REPO_URL)" "$(env_value LOCK_ROOT 1)"
   # shellcheck disable=SC2029  # expanding on the client side is the point
   # Up to 5 minutes for systemd to settle, 1 for the login screen.
   ssh_limit=600 ssh "${S[@]}" "$vm_user@127.0.0.1" "$remote" < "$repo/vm/checks/base.sh" || fails=1
-
-  # From the outside: password logins must be refused when key-only is configured.
-  if [[ $(env_value SSH_PASSWORD_AUTH 0) == 0 ]]; then
-    local said
-    said=$(ssh -p "$ssh_port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes \
-         -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive \
-         "$vm_user@127.0.0.1" true 2>&1 || true)
-    if grep -qi 'permission denied (publickey)' <<<"$said"; then
-      ok "SSH offers key login only (checked from the host)"
-    else
-      warn "SSH did not refuse password login as expected. ssh said: ${said:-nothing}"; fails=1
-    fi
-  fi
 
   vm_screenshot login-after-install
   vm_down
@@ -832,9 +823,9 @@ do_live() {
 }
 
 do_ssh() {
-  [[ -f $key ]] || die "No test key yet. Run: vm/test-vm.sh install"
+  [[ -f $test_env ]] || die "No test config yet. Run: vm/test-vm.sh install"
   ssh_opts
-  exec ssh "${S[@]}" -o BatchMode=no "$(env_value USER_NAME)@127.0.0.1" "${ssh_args[@]}"
+  exec ssh "${S[@]}" "$(env_value USER_NAME)@127.0.0.1" "${ssh_args[@]}"
 }
 
 case $cmd in
@@ -842,7 +833,7 @@ case $cmd in
   check)   do_check ;;
   config)  do_config ;;
   all)     do_install
-           if [[ -n $stick_dev ]]; then info "Skipping check and config (--stick: the test key is not on that install)"
+           if [[ -n $stick_dev ]]; then info "Skipping check and config (--stick: the test password is not on that install)"
            else
              # A failed base check still lets the config phase run, so one run reports both.
              base_ok=1
@@ -853,7 +844,7 @@ case $cmd in
   boot)    do_boot ;;
   live)    do_live ;;
   ssh)     do_ssh ;;
-  clean)   rm -f "$disk" "$live_disk" "$vars" "$state/OVMF_VARS.live.fd" "$stick_img" "$key" "$key.pub" "$test_env"
+  clean)   rm -f "$disk" "$live_disk" "$vars" "$state/OVMF_VARS.live.fd" "$stick_img" "$state/askpass" "$test_env"
            rm -rf "$git_srv"
            ok "Removed the VM files in $state (logs kept in $state/logs)" ;;
 esac

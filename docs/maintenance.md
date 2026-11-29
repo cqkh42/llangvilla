@@ -76,4 +76,4 @@ Planned, after a dead disk, or because a reinstall is the quickest fix. Everythi
 4. **Restore `/home`** from the backup, if there is one, as the user, without the cache (`~/.cache`).
 5. **Re-apply**: `sudo /opt/llangvilla/config/apply.sh`, so home-manager takes its own files back after the restore.
 6. **Sign in** to GitHub: `gh auth login` (GitHub.com, HTTPS, browser). Git pushes use the same login; the token goes in KWallet.
-7. **Check**: no notice at login, `systemctl --failed` is empty, SSH works with your key. Re-add anything that lived only on the machine (SSH keys generated there, browser logins).
+7. **Check**: no notice at login, `systemctl --failed` is empty. Re-add anything that lived only on the machine (SSH keys generated there, browser logins).
