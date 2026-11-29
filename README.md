@@ -84,7 +84,7 @@ All checks are `make` targets, used by CI too (`.github/workflows/lint.yml`). Th
 | Target | Checks |
 |---|---|
 | `make lint` | Everything below that needs no VM |
-| `make lint-shell` | ShellCheck on every script, including the Ansible roles' scripts and the first-boot script `install.sh` writes |
+| `make lint-shell` | ShellCheck on every script, including the Ansible roles' scripts |
 | `make lint-env` | The `autoinstall.env` template passes `install.sh --check` once filled in, and is rejected as it is |
 | `make lint-yaml`, `make lint-ansible` | yamllint; ansible-lint and a playbook syntax check |
 | `make lint-nix` | `nix flake check` (which builds the home configuration) and nixfmt |

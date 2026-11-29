@@ -439,8 +439,7 @@ if [[ -n $CONFIG_REPO_URL ]]; then
     echo 'set -euo pipefail'
     printf 'url=%q branch=%q entry=%q dir=/opt/llangvilla\n' \
       "$CONFIG_REPO_URL" "$CONFIG_REPO_BRANCH" "$CONFIG_ENTRYPOINT"
-    # The script itself. `make lint-shell` checks this part with ShellCheck, finding
-    # it by the FIRSTBOOT delimiter.
+    # The script itself. ShellCheck can't see inside a heredoc; the VM test runs it.
     cat <<'FIRSTBOOT'
 # On failure, say so where you will see it: the text console (/etc/issue.d) and
 # SSH or console logins (/etc/motd.d). Cleared by the next successful run.
