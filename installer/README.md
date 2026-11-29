@@ -1,6 +1,6 @@
 # installer
 
-Zero-touch Arch Linux installer on a Ventoy USB stick. Boot the stick and the machine installs itself and powers off, about 15–25 minutes later. The result is a clean base system: user, Wi-Fi, key-only SSH, KDE Plasma, btrfs and systemd-boot. Its first boot hands over to the [config](../config/README.md).
+Zero-touch Arch Linux installer on a Ventoy USB stick. Boot the stick and the machine installs itself and powers off, about 15–25 minutes later. The result is a clean base system: user, Wi-Fi, KDE Plasma, btrfs and systemd-boot. Its first boot hands over to the [config](../config/README.md).
 
 > [!WARNING]
 > The installer erases the target disk. A disk that already holds data is never erased without someone typing `YES` at the console. The stick holds your Wi-Fi password and a password hash, so keep it physically safe.
@@ -215,10 +215,7 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 
 | Variable | Template | Description |
 |---|---|---|
-| `ENABLE_SSH` | `1` | Install and enable `sshd` |
-| `SSH_KEYS_URL` | `https://github.com/cqkh42.keys` | Public keys fetched at install time |
-| `SSH_AUTHORIZED_KEYS` | `''` | Extra public keys, one per line |
-| `SSH_PASSWORD_AUTH` | `0` | `0` = key-only login. Ignored, with a warning, if no key could be installed |
+| `SSH_AUTHORIZED_KEYS` | `''` | Public keys, one per line. Empty = no SSH server; with keys, `sshd` is installed and enabled, key-only |
 
 **First boot** (see [First-boot hook](#first-boot-hook))
 
@@ -239,7 +236,7 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 
 The base package list, one or more names per line, with `#` comments. It is copied onto the stick by every `build-usb.sh` run, so changing it needs no ISO rebuild. Names are checked against the repositories before the disk is touched.
 
-The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `zram-generator`, the `KERNELS`, CPU microcode, `btrfs-progs` (btrfs root), `openssh` (`ENABLE_SSH=1`), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `plasmalogin` (the login screen) and `bluetooth` if they are installed.
+The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `zram-generator`, the `KERNELS`, CPU microcode, `btrfs-progs` (btrfs root), `openssh` (`SSH_AUTHORIZED_KEYS` set), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `plasmalogin` (the login screen) and `bluetooth` if they are installed.
 
 Only add packages the machine needs to boot to a usable desktop on this hardware. Apps belong in the config, which applies without a reinstall ([what goes in the config](../config/README.md#what-goes-in-the-config)).
 
@@ -332,7 +329,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
   | Password hash | `arch-autoinstall/autoinstall.env` (`PASSWORD_HASH`) |
 
 - `.gitignore` excludes `autoinstall.env`, `*.iso` and `*.qcow2`. A password hash can be cracked offline, so never commit one.
-- SSH is key-only once a key is installed. Without one, password login stays on and the log warns.
+- No SSH server unless `SSH_AUTHORIZED_KEYS` has a key; then it is key-only, never passwords.
 - Arch has no firewall by default; the config adds one (ufw: incoming blocked, SSH rate-limited; [config](../config/README.md)).
 - The VM tests use a throwaway password and key, kept in `~/.cache/llangvilla/vm/`.
 

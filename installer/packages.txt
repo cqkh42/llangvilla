@@ -1,7 +1,7 @@
 # The clean-slate base pacstrap installs on the OptiPlex, on top of what install.sh
 # always adds: base linux-firmware sudo networkmanager zram-generator, the KERNELS
 # from autoinstall.env, CPU microcode, btrfs-progs (btrfs root), openssh
-# (ENABLE_SSH=1), git (CONFIG_REPO_URL set) and EXTRA_PACKAGES.
+# (SSH_AUTHORIZED_KEYS set), git (CONFIG_REPO_URL set) and EXTRA_PACKAGES.
 #
 # Only what the machine needs to boot to a usable desktop on this hardware belongs
 # here. Apps, themes and anything you will change on the live box go in the config
