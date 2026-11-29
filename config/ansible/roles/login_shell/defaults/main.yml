@@ -1,0 +1,6 @@
+---
+# The login user's shell. zsh comes from pacman, not Nix: a login shell must be in
+# /etc/shells and still start if the Nix store is broken. Its config is the user
+# layer's (config/home/modules/shell.nix). Root keeps bash.
+login_shell_package: zsh
+login_shell_path: /usr/bin/zsh

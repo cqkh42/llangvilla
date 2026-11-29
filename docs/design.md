@@ -59,8 +59,20 @@ The Mac feel comes mostly from the layout, which plasma-manager sets in `config/
 
 Of the options considered (a global menu in the top bar; menu bars as they are; app menus only where an app has none of its own; no menu bars at all), the choice was **no menu bars**: KDE apps get their menu bar switched off in each app's config and use their ☰ button, and the top bar shows no menus. `Ctrl+M` brings an app's menu bar back. Set in `config/home/modules/apps.nix`; every new GUI app gets its ☰ or compact-menu setting turned on where it has one.
 
+## Terminal: Konsole, zsh and Starship
+
+Konsole stays the terminal: Dolphin's and Kate's terminal panels are Konsole too, so one profile styles all three, and it takes the Colloid decoration, the ☰ menu and Plasma's blur like any other window.
+
+- **Colours**: a Konsole scheme, `ColloidDark`, built from Colloid's own palette (Colloid ships no Konsole scheme): each hue's dark shade is the normal ANSI colour and its light shade the bright one, on the window grey `#2c2c2c`. Starship, fzf and `ls` use the ANSI names, so the scheme is their one palette.
+- **Konsole profile**: about 85 % opaque with blur, 12 px padding, a thin blinking I-beam in the accent blue, the tab bar only with two or more tabs, unlimited scrollback, the monospace font from `theme.json`, the current folder as the tab title.
+- **Shell**: zsh (from pacman, the login shell) with home-manager's own completion, autosuggestions, syntax highlighting and history-substring-search; no framework. Emacs keys, plus the ones zsh leaves unbound (Ctrl+arrows, Home, End, Delete, Ctrl+Backspace). History: 50,000 lines shared live between tabs, in `~/.local/state/zsh`; the config is in `~/.config/zsh`. bash stays configured as a fallback, and root keeps bash.
+- **Prompt**: Starship on two lines: powerline blocks for the folder, git, the Nix shell, the duration (over 2 s) and the exit code (each only when it applies), then `❯`, red after a failure. No clock: the top bar has one.
+- **Tools**: fzf (Ctrl+R, Ctrl+T, Alt+C, fed by fd), eza for `ls` (icons, git status), bat (also for man pages), fd, ripgrep, zoxide (`z`, `zi`), and delta for git's diffs; all use the ANSI colours. fastfetch shows the Arch logo and the machine's details in each new Konsole window or tab (not in Dolphin's or Kate's panels, nested shells or SSH). `EDITOR` is vim until the editor is chosen. No tmux.
+
+Set in `config/home/modules/shell.nix` and `terminal.nix`; the login shell by the `login_shell` role.
+
 ## Still open
 
-- Shell, prompt and editor, and which configs to edit in place rather than re-apply ([#15](https://github.com/cqkh42/llangvilla/issues/15)).
+- The editor, and which configs to edit in place rather than re-apply ([#15](https://github.com/cqkh42/llangvilla/issues/15)).
 - Boot menu hidden or visible.
 - Deferred: Catppuccin colours, Kvantum, another terminal, Flatpak, a Plymouth splash ([#16](https://github.com/cqkh42/llangvilla/issues/16)); light mode via Plasma's light/dark switching; a second machine with its own `host.json`.

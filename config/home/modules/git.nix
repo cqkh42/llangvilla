@@ -17,4 +17,16 @@
     };
     includes = [ { path = "~/.config/git/local"; } ];
   };
+
+  # Diffs, logs and blame through delta: syntax highlighting (the terminal's ANSI
+  # colours, like bat), line numbers, and n/N to jump between files.
+  programs.delta = {
+    enable = true;
+    enableGitIntegration = true;
+    options = {
+      syntax-theme = "ansi";
+      line-numbers = true;
+      navigate = true;
+    };
+  };
 }

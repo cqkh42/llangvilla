@@ -658,6 +658,7 @@ v = {
     "CURSOR": t["cursor"]["theme"], "CURSOR_SIZE": str(t["cursor"]["size"]),
     "FONT": t["font"]["family"], "FONT_SIZE": str(t["font"]["size"]),
     "WP_NAME": t["wallpaper"]["name"], "WP_SIZE": t["wallpaper"]["size"],
+    "MONO_FONT": t["monoFont"]["family"], "MONO_SIZE": str(t["monoFont"]["size"]),
 }
 print(" ".join(f"{k}={shlex.quote(x)}" for k, x in v.items()) + " bash -s")
 PY
@@ -707,6 +708,14 @@ SH
     'for i in $(seq 1 90); do pgrep -u "$USER" -x plasmashell >/dev/null && exit 0; sleep 2; done; exit 1' \
     || die "No Plasma session for $vm_user within 3 minutes of the reboot (autologin keys wrong? see above)."
   ok "Plasma session running for $vm_user"
+
+  # The session's environment comes from the login shell's profile (zsh's .zprofile
+  # since the login_shell role), which loads home-manager's session variables.
+  # shellcheck disable=SC2016  # expands in the VM
+  ssh "${S[@]}" "$vm_user@127.0.0.1" \
+    'tr "\0" "\n" < "/proc/$(pgrep -u "$USER" -xo plasmashell)/environ" | grep -qx __HM_SESS_VARS_SOURCED=1' \
+    || die "Plasma's session has no home-manager session variables (did the login shell's profile run?)."
+  ok "The session has home-manager's variables (login shell's profile)"
   info "Giving plasma-manager's login script time to apply..."
   sleep 45
   vm_screenshot desktop-after-login

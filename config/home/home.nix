@@ -9,6 +9,7 @@
     ./modules/git.nix
     ./modules/gh.nix
     ./modules/shell.nix
+    ./modules/terminal.nix
     ./modules/notices.nix
   ];
 
