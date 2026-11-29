@@ -1,12 +1,10 @@
 name: Dependabot follow-up
 
-# After Lint finishes on a Dependabot branch:
-#   - GitHub Actions and linter bumps (dependabot/github_actions/…, dependabot/pip/…)
-#     are squash-merged if lint passed;
-#   - Nix bumps (dependabot/nix/…) are left alone: the VM test runs on their PR by
-#     itself (vm-test.yml, pull_request), and a person merges them once it is green,
-#     since they change what the machine runs.
-# After a merge it starts Lint on main: a merge made with this workflow's token
+# After Lint finishes on a Dependabot branch, its PR into develop is squash-merged
+# if lint passed: GitHub Actions, linter and Nix bumps alike. None of them reach the
+# machine until the next release (develop -> main), which the VM test gates
+# (docs/maintenance.md, Releases).
+# After a merge it starts Lint on develop: a merge made with this workflow's token
 # triggers no push workflows. Runs in the base repository's context (workflow_run),
 # so it never checks out or runs the PR's code; it only calls the GitHub API.
 on:
@@ -17,15 +15,14 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write   # to start Lint on main after the merge
+  actions: write   # to start Lint on develop after the merge
 
 jobs:
   follow-up:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      (startsWith(github.event.workflow_run.head_branch, 'dependabot/github_actions/') ||
-       startsWith(github.event.workflow_run.head_branch, 'dependabot/pip/'))
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -33,11 +30,12 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Merge, then lint main
+      - name: Merge, then lint develop
         run: |
           set -euo pipefail
-          # The open PR for this branch, by Dependabot, still at the commit lint passed.
-          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" \
+          # The open PR for this branch, by Dependabot, into develop, still at the
+          # commit lint passed. A PR into main is a release and is never merged here.
+          pr=$(gh api "repos/$REPO/pulls?state=open&base=develop&head=${REPO%%/*}:$BRANCH" \
                  --jq '.[] | select(.user.login == "dependabot[bot]") | .number' | head -n1)
           if [[ -z $pr ]]; then echo "No open Dependabot PR for $BRANCH."; exit 0; fi
           head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
@@ -45,5 +43,5 @@ jobs:
 
           gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA" \
             --jq '"Merged #'"$pr"': \(.message)"'
-          gh api -X POST "repos/$REPO/actions/workflows/lint.yml/dispatches" -f ref=main
-          echo "Started Lint on main."
+          gh api -X POST "repos/$REPO/actions/workflows/lint.yml/dispatches" -f ref=develop
+          echo "Started Lint on develop."

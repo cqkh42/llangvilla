@@ -17,15 +17,16 @@ The root `README.md` has the overview, the layout and the `make` targets; each p
 - `config/` – part 2: `apply.sh`, the Ansible playbook (`config/ansible`), the home-manager flake (`config/home`, with `theme.json` for the look and `host.json` for the machine's facts, both read by Nix and Ansible).
 - `vm/` – part 3: `test-vm.sh`, the QEMU test of both; `checks/` holds the checks it runs on the VM.
 - `docs/` – `design.md` (what the machine should be), `decisions.md` (what was decided and why), `maintenance.md` (routine tasks, dependency bumps, recovery).
-- `.github/` – CI (lint on PRs and pushes to main; the VM test on PRs that touch `installer/`, `config/` or `vm/`, weekly and on demand), Dependabot, the upstream check.
+- `.github/` – CI (lint on every push; the VM test on PRs into `main`, weekly and on demand), Dependabot, the upstream check.
 - The to-do list is GitHub issues (no `TODO.md`).
 
 The only link between parts 1 and 2 is the first-boot hook: the installer clones the repo to `/opt/llangvilla` and runs `CONFIG_ENTRYPOINT` (`config/apply.sh`). Keep it that way: the installer must not know about Ansible, and the config must not assume installer settings.
 
 ## Working here
 
+- Branches: `main` is production (the machine pulls it); work goes to `develop`. Branch from `develop` and open PRs **into `develop`**, never `main`: a release is a `develop` → `main` PR the owner opens ([maintenance: Releases](docs/maintenance.md#releases)). The VM test runs on the release, so push and let it run there, or start it by hand on a branch.
 - Lint before pushing: `make lint` (or one target; the `Makefile` is the one copy of the commands, and CI calls the same targets). Install the linters at CI's versions with `pip install -r .github/lint/requirements.txt` (the full `ansible` package provides `community.general`, since Galaxy may be unreachable). Nix is preinstalled in the cloud container; `make lint-nix` uses a `path:` flake reference, so new, untracked files count.
-- Don't run the playbook or `config/apply.sh` (`--syntax-check` is fine), `build-usb.sh` against a disk, or `install.sh` (except `--check`) here. They modify the host, and the installer wipes disks. `vm/test-vm.sh` only touches `~/.cache/llangvilla/vm`, but a real install needs KVM and Arch mirrors, which the cloud container lacks: push and let the VM workflow run on the PR.
+- Don't run the playbook or `config/apply.sh` (`--syntax-check` is fine), `build-usb.sh` against a disk, or `install.sh` (except `--check`) here. They modify the host, and the installer wipes disks. `vm/test-vm.sh` only touches `~/.cache/llangvilla/vm`, but a real install needs KVM and Arch mirrors, which the cloud container lacks: push and let the VM workflow run (on the release PR, or started by hand on the branch).
 - Never commit real Wi-Fi credentials, password hashes or a filled-in `autoinstall.env`. Keep the placeholders.
 - The config's first run is before login: never restart the display manager (`plasmalogin`) or reboot from it, and don't need a desktop session (`config/README.md`, Writing tasks).
 - Removing something takes an explicit `state: absent` or `packages_remove` (`config/README.md`, Removing things).
