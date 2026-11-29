@@ -143,7 +143,7 @@ To upgrade, set in \`installer/build-usb.sh\`:
 VENTOY_VERSION=\"$new\"
 VENTOY_SHA256=\"$sha\"
 \`\`\`
-Then rebuild a stick with \`installer/build-usb.sh\` and try it (\`vm/test-vm.sh install --stick /dev/sdX\`)."
+Then rebuild a stick with \`installer/build-usb.sh\`."
 fi
 
 echo

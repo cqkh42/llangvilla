@@ -80,7 +80,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 13. The VM test runs the real first boot on the working tree
 
-**Decision:** the test serves a snapshot of the working tree to the VM, whose first boot runs the real hook on it. The config phase then checks what the config produced, file by file, logs in through a test-only autologin, and re-applies (#26).
+**Decision:** the test serves a snapshot of the working tree to the VM, whose first boot runs the real hook on it. The config phase then checks what the config produced, logs in through a test-only autologin, and re-applies (#26). Narrowed by 41: results are checked only where a bug once failed silently.
 
 **Why:** the hand-over is the most fragile path, and it used to be tested only against `main`. The result checks catch changes that "succeed" without landing. On its first run this found a real bug: the login screen's colour scheme was rewritten on every apply after a reboot.
 
@@ -162,7 +162,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 27. A `qdbus` for plasma-manager
 
-**Decision:** the `home_manager` role installs `qt6-tools` and links `/usr/local/bin/qdbus` to Qt 6's `qdbus`. The VM test checks it is on the PATH and that plasma-manager's panel and wallpaper scripts succeeded at login.
+**Decision:** the `home_manager` role installs `qt6-tools` and links `/usr/local/bin/qdbus` to Qt 6's `qdbus`. The VM test checks that plasma-manager's panel and wallpaper scripts succeeded at login.
 
 **Why:** plasma-manager is written for NixOS, where `qdbus` is on the PATH; on Arch it is `qdbus6`. Its desktop scripts (panels, wallpaper) failed at every login without a trace, so the first look at the VM showed Plasma's default panel and wallpaper, while the settings written to files (colours, fonts, buttons) were in place and the test passed. A link is smaller than pulling Nix's Qt tools into the user layer, and system-wide it is on the session's PATH however Plasma starts.
 
@@ -229,7 +229,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Decision:** Konsole stays the terminal. zsh is the login user's shell: the package from pacman and the shell set by a `login_shell` role that runs after `home_manager`; home-manager writes its config with no framework (`package = null`). Starship (powerline blocks on two lines), fzf and the other command-line tools (eza, bat, fd, ripgrep, zoxide, fastfetch, delta) come from Nix. The terminal's 16 colours are one Konsole scheme, `ColloidDark`, built only from Colloid's palette, and every tool in the terminal uses the ANSI names. No tmux.
 
-**Why:** Dolphin's and Kate's terminal panels are Konsole, so another terminal would mean two to style; plasma-manager configures Konsole declaratively. A login shell must be in `/etc/shells` and start even if the Nix store is broken, so zsh can't be Nix's; switching after `home_manager` means a failed switch leaves bash, not a bare zsh. Colloid has no Konsole scheme and its Plasma scheme only names a few colours (its reds and greens are Breeze's), so the scheme takes Colloid-gtk's palette, which has every hue in a dark and light shade. With the colours in one place, Starship, fzf, eza, bat and delta follow it without palettes of their own (bat and delta through their `ansi` theme). The VM test checks the shell, the prompt and the profile, and that the desktop session still gets home-manager's variables through zsh's `.zprofile`.
+**Why:** Dolphin's and Kate's terminal panels are Konsole, so another terminal would mean two to style; plasma-manager configures Konsole declaratively. A login shell must be in `/etc/shells` and start even if the Nix store is broken, so zsh can't be Nix's; switching after `home_manager` means a failed switch leaves bash, not a bare zsh. Colloid has no Konsole scheme and its Plasma scheme only names a few colours (its reds and greens are Breeze's), so the scheme takes Colloid-gtk's palette, which has every hue in a dark and light shade. With the colours in one place, Starship, fzf, eza, bat and delta follow it without palettes of their own (bat and delta through their `ansi` theme). The VM test checks that the desktop session still gets home-manager's variables through zsh's `.zprofile`.
 
 ## 38. SSH always on, with password login
 
@@ -248,3 +248,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** `apply.sh` has no `--dry-run`, and roles need not support Ansible's check mode: the home-manager build-only task, the `check_mode: false` markers and the VM test's dry-run step are gone. A change is tried in the VM (`make vm-config`, or the full VM test), not on the machine ([#83](https://github.com/cqkh42/llangvilla/issues/83)).
 
 **Why:** a second mode that every role had to support, fragile with `command` tasks and with tasks that read what earlier ones create, for a check the VM already does better: it applies the change for real. On the machine, a bad apply is undone with the snapshot taken before it (10).
+
+## 41. The VM test keeps its spine and the checks for past silent bugs
+
+**Decision:** `vm/test-vm.sh` installs, checks the base system, runs the real first boot, applies again expecting `changed=0`, reboots, logs in and re-applies. Beyond that it checks a result only where a change once succeeded without landing, with the decision each check comes from (`check_past_bugs` and the desktop login). `vm/checks/config.sh`, the fake-snapshot pruning test, the firewall, zswap, mirror and man-page checks, and the `--stick`, `--baked` and `--no-firstboot` options and the `live` and `ssh` commands are gone ([#73](https://github.com/cqkh42/llangvilla/issues/73)).
+
+**Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM: Ventoy is still checked by the upstream check, and the stick is proved when it is used.

@@ -17,27 +17,16 @@
 #             autologin) to check the desktop, re-applies, powers off. Repeatable on
 #             the same install, so it is the quick loop for config changes
 #   boot      boots the installed disk in a window to look around (SSH on port 2222)
-#   ssh       SSH into a VM started with `boot` (extra args run as a command)
-#   live      boots the ISO in a window with a separate blank disk and no stick:
-#             the installer stops at a root shell, for poking at the live system
 #   clean     deletes the VM disk, firmware variables and stick image
 #
 # Options:
 #   --iso FILE       ISO to boot (default: $ISO, else the newest build in the cache)
 #   --env FILE       base autoinstall.env (default: installer/autoinstall.env.example).
 #                    Any placeholders are filled with test values, then test overrides
-#                    are appended (blank disk, no countdown, test password).
-#   --no-firstboot   install a plain base (CONFIG_REPO_URL=''). By default the
-#                    installed system runs the real first-boot hook against a
-#                    snapshot of the working tree, served to the VM over HTTP (clone,
-#                    config/apply.sh, reboot), and `check` waits for it
-#   --baked          use the install.sh baked into the ISO. By default the working
-#                    tree's install.sh goes on the test stick and replaces it, so
-#                    installer changes can be tested without rebuilding the ISO
-#   --stick DEV      install from a REAL stick (e.g. /dev/sdb) instead of the ISO +
-#                    test stick, exactly as the real machine would (needs sudo). Its
-#                    own autoinstall.env is used, so `check` cannot log in; use `boot`.
-#   --gui / --headless   show or hide the VM window (default: shown for boot/live only)
+#                    are appended (blank disk, no countdown, test password). The
+#                    working tree's install.sh goes on the stick too, and the first
+#                    boot clones a snapshot of the working tree, served over HTTP
+#   --gui / --headless   show or hide the VM window (default: shown for boot only)
 #   --disk-size GB   size of the virtual target disk (default 60)
 #   --timeout MIN    give up on the install after this long (default 90). Every SSH
 #                    command after it has a time limit too (5 min; longer for applies)
@@ -52,7 +41,6 @@ ai="$repo/installer"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/llangvilla"
 state="$cache/vm"
 disk="$state/disk.qcow2"
-live_disk="$state/live-disk.qcow2"
 vars="$state/OVMF_VARS.fd"
 stick_img="$state/stick.img"
 test_env="$state/autoinstall.env"
@@ -80,25 +68,20 @@ usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0
 # ---------- arguments ----------
 cmd=all
 case "${1:-}" in
-  all|install|check|config|boot|ssh|live|clean) cmd=$1; shift ;;
+  all|install|check|config|boot|clean) cmd=$1; shift ;;
   -h|--help) usage; exit 0 ;;
 esac
-iso="${ISO:-}" base_env="$ai/autoinstall.env.example" firstboot=1 baked=0 stick_dev=""
-gui="" disk_size=60 timeout_min=90 ssh_args=()
+iso="${ISO:-}" base_env="$ai/autoinstall.env.example" gui="" disk_size=60 timeout_min=90
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --iso)       iso=$2; shift ;;
     --env)       base_env=$2; shift ;;
-    --no-firstboot) firstboot=0 ;;
-    --baked)     baked=1 ;;
-    --stick)     stick_dev=$2; shift ;;
     --gui)       gui=1 ;;
     --headless)  gui=0 ;;
     --disk-size) disk_size=$2; shift ;;
     --timeout)   timeout_min=$2; shift ;;
     -h|--help)   usage; exit 0 ;;
-    *)
-      if [[ $cmd == ssh ]]; then ssh_args+=("$1"); else usage; die "Unknown argument: $1"; fi ;;
+    *)           usage; die "Unknown argument: $1" ;;
   esac
   shift
 done
@@ -226,7 +209,6 @@ snapshot_worktree() {
 # only: QEMU's user networking maps the VM's 10.0.2.2 to it.
 git_server_pid=""
 serve_worktree() {
-  [[ $(env_value CONFIG_REPO_URL) == "$git_url" ]] || return 0
   [[ -d $git_srv/llangvilla.git ]] || die "No working-tree snapshot in $git_srv. Run: vm/test-vm.sh install"
   python3 -m http.server --bind 127.0.0.1 --directory "$git_srv" "$git_port" >/dev/null 2>&1 &
   git_server_pid=$!
@@ -257,12 +239,8 @@ make_test_env() {
     echo "NONBLANK_DISK=ask"
     echo "ON_FAILURE=poweroff"
     echo "PASSWORD_HASH='${hash}'"
-    if (( firstboot )); then
-      echo "CONFIG_REPO_URL='$git_url'"
-      echo "CONFIG_REPO_BRANCH=main"
-    else
-      echo "CONFIG_REPO_URL=''"
-    fi
+    echo "CONFIG_REPO_URL='$git_url'"
+    echo "CONFIG_REPO_BRANCH=main"
   } >> "$test_env"
   chmod 600 "$test_env"
   bash "$ai/install.sh" --check "$test_env" >/dev/null || {
@@ -280,12 +258,7 @@ make_stick() {
   mmd -i "$stick_img" ::/arch-autoinstall
   mcopy -i "$stick_img" "$test_env" ::/arch-autoinstall/autoinstall.env
   mcopy -i "$stick_img" "$ai/packages.txt" ::/arch-autoinstall/packages.txt
-  if (( baked )); then
-    info "Using the install.sh baked into the ISO (--baked)"
-  else
-    mcopy -i "$stick_img" "$ai/install.sh" ::/arch-autoinstall/install.sh
-    info "Using the working tree's install.sh (no ISO rebuild needed; --baked to test the ISO's copy)"
-  fi
+  mcopy -i "$stick_img" "$ai/install.sh" ::/arch-autoinstall/install.sh
   ok "Test stick image: $stick_img"
 }
 
@@ -340,7 +313,7 @@ vm_root_sh() {
 vm_up() {
   local show=${gui:-0}
   [[ -f $disk && -f $vars ]] || die "No installed VM disk. Run: vm/test-vm.sh install"
-  [[ -f $test_env ]] || die "No test config (this needs the test password; not available after --stick)."
+  [[ -f $test_env ]] || die "No test config. Run: vm/test-vm.sh install"
   need qemu-system-x86_64 ssh
   find_ovmf
   vm_user=$(env_value USER_NAME)
@@ -371,7 +344,7 @@ vm_reboot() {
   wait_ssh $(( SECONDS + 10 * 60 )) "after the reboot" || die "SSH did not come back after the reboot."
 }
 
-# Unless --no-firstboot, the installed system runs the first-boot hook (and reboots once).
+# The installed system runs the first-boot hook (and reboots once).
 # On failure: the hook's journal and the newest apply.sh log, then stop.
 firstboot_failed() {
   ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl -u llangvilla-firstboot.service -b --no-pager 2>/dev/null | tail -n 40 >&2 || true
@@ -382,7 +355,6 @@ firstboot_failed() {
 
 wait_firstboot() {
   local deadline waited=0
-  [[ -n $(env_value CONFIG_REPO_URL) ]] || return 0
   info "Waiting for the first-boot hook to finish (up to 25 min)..."
   deadline=$(( SECONDS + 25 * 60 ))
   until ssh "${S[@]}" "$vm_user@127.0.0.1" test -e /var/lib/llangvilla/firstboot.done 2>/dev/null; do
@@ -414,42 +386,20 @@ do_install() {
   cp "$OVMF_VARS" "$vars"
   ok "Blank ${disk_size} GB disk, fresh UEFI variables"
   qemu_base "$disk" "$show"
-
-  if [[ -n $stick_dev ]]; then
-    [[ -b $stick_dev ]] || die "$stick_dev is not a block device"
-    [[ $(lsblk -dnro TRAN "$stick_dev") == usb ]] || die "$stick_dev is not a USB disk, refusing"
-    if lsblk -nro MOUNTPOINT "$stick_dev" | grep -q .; then
-      die "$stick_dev is mounted. Unmount it first (installer/README.md, Eject)"
-    fi
-    step "Installing from the real stick $stick_dev (Ventoy menu, then the installer)"
-    warn "This uses the stick's own autoinstall.env: its countdown applies, and a pinned"
-    warn "TARGET_DISK will not exist in the VM (the installer then stops safely)."
-    Q=(sudo "${Q[@]}"
-       -drive "file=$stick_dev,format=raw,if=none,id=stick"
-       -device qemu-xhci -device "usb-storage,drive=stick,removable=on,bootindex=0")
-  else
-    find_iso
-    step "Preparing the test stick"
-    make_test_env
-    if (( firstboot )); then snapshot_worktree; fi
-    make_stick
-    Q+=(-drive "file=$iso,media=cdrom,if=none,id=cd,readonly=on" -device "ide-cd,drive=cd,bootindex=0"
-        -drive "file=$stick_img,format=raw,if=none,id=stick"
-        -device qemu-xhci -device "usb-storage,drive=stick,removable=on")
-  fi
+  find_iso
+  step "Preparing the test stick"
+  make_test_env
+  snapshot_worktree
+  make_stick
+  Q+=(-drive "file=$iso,media=cdrom,if=none,id=cd,readonly=on" -device "ide-cd,drive=cd,bootindex=0"
+      -drive "file=$stick_img,format=raw,if=none,id=stick"
+      -device qemu-xhci -device "usb-storage,drive=stick,removable=on")
 
   step "Installing (the VM powers off when done; timeout ${timeout_min} min)"
   (( show )) || info "Headless. Watch it with --gui. Typical: 10-25 min with KVM"
   timeout --foreground "${timeout_min}m" "${Q[@]}" || rc=$?
   (( rc == 124 )) && warn "Timed out after ${timeout_min} minutes"
   (( rc != 0 && rc != 124 )) && warn "QEMU exited with status $rc"
-
-  if [[ -n $stick_dev ]]; then
-    (( rc == 0 )) || die "Install did not finish cleanly."
-    ok "VM powered off. Logs are in arch-autoinstall/logs/ on the stick."
-    info "Look around with: vm/test-vm.sh boot"
-    return 0
-  fi
 
   logs="$state/logs/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$logs"
@@ -508,27 +458,6 @@ do_config() {
     ssh_limit=2400 vm_sudo "$apply" || die "config/apply.sh failed (output above)."
     ok "Config applied"
   fi
-  # shellcheck disable=SC2016  # $ expands on the VM
-  ssh "${S[@]}" "$vm_user@127.0.0.1" 'systemctl is-enabled --quiet reflector.timer && pacman -Q base-devel man-db man-pages >/dev/null' \
-    || die "The mirrors or packages role is incomplete (reflector.timer, base-devel, man-db, man-pages)."
-  ok "Mirror refresh scheduled; build tools and man pages installed"
-
-  ssh "${S[@]}" "$vm_user@127.0.0.1" test -L .local/state/nix/profiles/home-manager \
-    || die "home-manager produced no generation for $vm_user."
-  ok "home-manager applied the user layer"
-  ssh "${S[@]}" "$vm_user@127.0.0.1" 'ls /var/log/llangvilla/apply-*.log' >/dev/null 2>&1 \
-    || die "apply.sh wrote no log to /var/log/llangvilla/."
-  ok "apply.sh logged to /var/log/llangvilla/"
-
-  # Three fake old snapshots, so the second run's pruning (newest 3 kept) has work to do.
-  # How many real ones exist already depends on the mode (first boot, then maybe a
-  # test apply) and on earlier runs on a reused VM, so record the list for the check.
-  vm_root_sh <<'SH' || die "Could not add fake old snapshots to /.snapshots."
-set -e
-for i in 1 2 3; do btrfs subvolume snapshot -r / "/.snapshots/before-upgrade-20000101-00000$i" >/dev/null; done
-printf '%s\n' /.snapshots/before-upgrade-* >/run/llangvilla-test-snapshots
-SH
-
   step "Applying it again: nothing should change"
   # --diff: a task that changes something shows exactly what.
   out=$(ssh_limit=2400 vm_sudo "$apply -- --diff" 2>&1) || { printf '%s\n' "$out" >&2; die "The second run of config/apply.sh failed."; }
@@ -539,22 +468,6 @@ SH
   else
     ok "Second run changed nothing"
   fi
-
-  # The second run took one more snapshot, then pruned: of the
-  # snapshots before it plus that one, exactly the newest 3 must be left.
-  vm_root_sh <<'SH' || die "Snapshots before upgrades are wrong (above)."
-snaps=(/.snapshots/before-upgrade-*)
-printf '  %s\n' "${snaps[@]}"
-mapfile -t before </run/llangvilla-test-snapshots
-[[ ${#snaps[@]} == 3 ]] || { echo "expected the newest 3 snapshots, found ${#snaps[@]}"; exit 1; }
-[[ " ${before[*]} " != *" ${snaps[2]} "* ]] || { echo "the second run took no new snapshot"; exit 1; }
-mapfile -t want < <(printf '%s\n' "${before[@]}" "${snaps[2]}" | sort | tail -n 3)
-[[ ${snaps[*]} == "${want[*]}" ]] || { echo "the oldest snapshots were not the ones deleted (expected: ${want[*]})"; exit 1; }
-for s in "${snaps[@]}"; do
-  [[ $(btrfs property get -ts "$s" ro) == ro=true ]] || { echo "$s is not read-only"; exit 1; }
-done
-SH
-  ok "Snapshots before upgrades: the newest 3 kept, read-only"
 
   # packages_remove (empty in the repo): install a small package by hand, then apply
   # only the packages role with it in the list. It must be gone afterwards.
@@ -602,21 +515,10 @@ SH
     die "After applying the config, systemd is '$sys_state' (failed units above)."
   }
   ok "systemd: running, no failed units"
-  check_config_results
   ssh "${S[@]}" "$vm_user@127.0.0.1" systemctl is-active --quiet display-manager.service \
     || die "The display manager (login screen) is not active."
   ok "display manager (login screen) is active"
-  ssh "${S[@]}" "$vm_user@127.0.0.1" grep -qw zswap.enabled=0 /proc/cmdline \
-    || die "zswap.enabled=0 is not on the kernel command line after the reboot (boot role)."
-  ok "zswap is off (kernel command line)"
-  out=$(vm_sudo ufw status verbose 2>&1) || { printf '%s\n' "$out" >&2; die "ufw status failed."; }
-  if ! { grep -q '^Status: active' <<<"$out" &&
-         grep -q '^Default: deny (incoming), allow (outgoing)' <<<"$out" &&
-         grep -Eq '^22/tcp +LIMIT IN' <<<"$out"; }; then
-    printf '%s\n' "$out" >&2
-    die "The firewall is not as the firewall role sets it (ufw status above)."
-  fi
-  ok "Firewall: incoming blocked, SSH rate-limited (and still reachable)"
+  check_past_bugs
   vm_screenshot login-after-config
 
   check_desktop "$apply"
@@ -625,33 +527,39 @@ SH
   ok "Config applied cleanly. See it with: vm/test-vm.sh boot"
 }
 
-# What the config produces, file by file, after it has been applied. Expected values
-# come from config/home/theme.json (the look) and the roles' defaults; settings that
-# Plasma applies only at login are not checked here.
-check_config_results() {
-  local remote fails=0
-  step "Checking what the config produced"
-  remote=$(python3 - "$repo/config/home/theme.json" "$test_password" "$repo/config/home/host.json" <<'PY'
+# The few results that once came out wrong while every task reported success, so only a
+# look at the result catches them. Each check names the bug it guards against; add one
+# only for a bug like that, not to restate what a task already guarantees.
+check_past_bugs() {
+  local vars
+  step "Checking the results that once failed silently"
+  vars=$(python3 -c '
 import json, shlex, sys
 t = json.load(open(sys.argv[1]))
-h = json.load(open(sys.argv[3]))
-v = {
-    "PW": sys.argv[2], "KEYBOARD": h["keyboardLayout"], "LNF": t["lookAndFeel"],
-    "SCHEME": t["colorScheme"], "ICONS": t["iconTheme"], "GTK": t["gtkTheme"],
-    "FIREFOX_CHROME": t["firefoxChrome"],
-    "PLASMA": t["plasmaTheme"], "DECO": t["windowDecoration"].removeprefix("__aurorae__svg__"),
-    "CURSOR": t["cursor"]["theme"], "CURSOR_SIZE": str(t["cursor"]["size"]),
-    "FONT": t["font"]["family"], "FONT_SIZE": str(t["font"]["size"]),
-    "WP_NAME": t["wallpaper"]["name"], "WP_SIZE": t["wallpaper"]["size"],
-    "MONO_FONT": t["monoFont"]["family"], "MONO_SIZE": str(t["monoFont"]["size"]),
-}
-print(" ".join(f"{k}={shlex.quote(x)}" for k, x in v.items()) + " bash -s")
-PY
-)
-  # shellcheck disable=SC2029  # expanding on the client side is the point
-  ssh "${S[@]}" "$vm_user@127.0.0.1" "$remote" < "$repo/vm/checks/config.sh" || fails=1
-  (( fails == 0 )) || die "The config didn't produce everything it should (see above)."
-  ok "Everything the config sets is in place"
+v = {"SCHEME": t["colorScheme"], "PLASMA": t["plasmaTheme"], "VM_USER": sys.argv[2]}
+print(" ".join(f"{k}={shlex.quote(x)}" for k, x in v.items()))
+' "$repo/config/home/theme.json" "$vm_user")
+  { echo "$vars"; cat <<'SH'; } | vm_root_sh || die "A result that once failed silently is wrong again (above)."
+fails=0
+bad() { echo "  ✖ $*"; fails=1; }
+# Decision 13: the login screen's scheme was rewritten on every apply. Once the greeter
+# has started, Plasma swaps ColorScheme for the SHA-1 of the scheme file; either is fine.
+greeter=$(getent passwd plasmalogin | cut -d: -f6)
+h=$(sha1sum "/usr/share/color-schemes/$SCHEME.colors" | cut -d' ' -f1)
+grep -qx -e "ColorScheme=$SCHEME" -e "ColorSchemeHash=$h" "$greeter/.config/kdeglobals" \
+  || bad "the login screen's colour scheme is not $SCHEME"
+# Decision 28: Colloid's stale stylesheets keep the panel light. No SVG may define
+# .ColorScheme-Background more than once.
+while IFS= read -r -d '' f; do
+  (( $(zcat -f "$f" | grep -c '\.ColorScheme-Background *{') > 1 )) && bad "stale stylesheet in $f"
+done < <(find "/usr/share/plasma/desktoptheme/$PLASMA" -name '*.svg*' -print0)
+# Decision 34: a widget listed in plasma-manager installs Nixpkgs' build, which Plasma
+# loads instead of Arch's.
+test ! -e "/home/$VM_USER/.nix-profile/share/plasma/plasmoids/luisbocanegra.panel.colorizer" \
+  || bad "Panel Colorizer is installed from Nix too"
+exit "$fails"
+SH
+  ok "Login screen scheme, Plasma style stylesheets and Panel Colorizer's origin are right"
 }
 
 # check_desktop's test autologin and notice. A run that stopped part-way through it
@@ -707,7 +615,7 @@ SH
 
   # plasma-manager's apply_themes login script runs plasma-apply-colorscheme, which
   # copies the colours into kdeglobals and may record only ColorSchemeHash (the SHA-1
-  # of the scheme file), not ColorScheme, as on the login screen (vm/checks/config.sh).
+  # of the scheme file), not ColorScheme, as on the login screen (check_past_bugs).
   # shellcheck disable=SC2029  # expanding on the client side is the point
   if ! ssh "${S[@]}" "$vm_user@127.0.0.1" \
     "h=\$(sha1sum /usr/share/color-schemes/$scheme.colors | cut -d' ' -f1) && grep -qx -e 'ColorScheme=$scheme' -e \"ColorSchemeHash=\$h\" .config/kdeglobals"; then
@@ -728,32 +636,13 @@ SH
   done
   ok "Panels and wallpaper applied at login (plasma-manager's desktop scripts)"
 
-  # The top bar's details (plasma.nix): the Arch logo on the launcher, and no
-  # Brightness & Color in the tray (Plasma adds it back unless it is a known item).
-  appletsrc=.config/plasma-org.kde.plasma.desktop-appletsrc
-  ssh "${S[@]}" "$vm_user@127.0.0.1" grep -qx "icon=/usr/share/pixmaps/archlinux-logo.svg" "$appletsrc" \
-    || die "The launcher's icon is not the Arch logo after login ($appletsrc)."
-  # shellcheck disable=SC2016  # expands in the VM
-  ssh "${S[@]}" "$vm_user@127.0.0.1" \
-    'grep "^extraItems=" '"$appletsrc"' | grep -q org.kde.plasma.volume && ! grep "^extraItems=" '"$appletsrc"' | grep -q -e org.kde.plasma.brightness -e org.kde.plasma.dwellclicker' \
-    || die "The tray's items are not plasma.nix's after login ($appletsrc, extraItems: Brightness & Color or Dwell Clicker still in, or Volume missing)."
-  ok "Launcher shows the Arch logo; the tray has plasma.nix's items, without Brightness & Color"
-
-  # The weather beside the clock (Tur Langton, from host.json), and Panel Colorizer
-  # on the top bar. Its C++ plugin is built against the VM's Qt: if Plasma can't load
-  # it, or it crashed Plasma (upstream's warning), it shows here.
-  weather=$(python3 -c 'import json,sys; w=json.load(open(sys.argv[1]))["weather"]; print(w["place"] + "|" + w["bbcId"])' "$repo/config/home/host.json")
-  # Quoted for the VM's shell, which ssh hands one string: the place has spaces and a |.
-  # shellcheck disable=SC2029  # expanding on the client side is the point
-  ssh "${S[@]}" "$vm_user@127.0.0.1" "grep -qxF $(printf %q "placeInfo=$weather") $appletsrc" \
-    || die "The weather widget's place is not $weather after login ($appletsrc)."
-  ssh "${S[@]}" "$vm_user@127.0.0.1" grep -qx "plugin=luisbocanegra.panel.colorizer" "$appletsrc" \
-    || die "Panel Colorizer is not on a panel after login ($appletsrc)."
+  # Decision 34: Panel Colorizer's C++ plugin is built against the VM's Qt. If Plasma
+  # can't load it, or it crashed Plasma (upstream's warning), it shows here.
   ssh "${S[@]}" "$vm_user@127.0.0.1" pgrep -u "$vm_user" -x plasmashell >/dev/null \
     || die "Plasma is no longer running after login (crashed? Panel Colorizer's plugin is the newest suspect)."
   out=$(ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl --user -b --no-pager -o cat 2>&1 | grep -i 'panelcolorizer' | grep -i -e 'not installed' -e 'cannot load' -e 'error' || true)
   [[ -z $out ]] || { printf '%s\n' "$out" >&2; die "Plasma could not load Panel Colorizer's plugin (journal above): no blur on the top bar."; }
-  ok "Weather for ${weather%%|*} beside the clock; Panel Colorizer and its plugin loaded, Plasma still running"
+  ok "Panel Colorizer's plugin loaded, Plasma still running"
 
   # notices.nix logs each notice its notification service accepted.
   out=$(vm_sudo journalctl -b -t llangvilla-notices --no-pager -o cat 2>&1 || true)
@@ -793,7 +682,7 @@ do_boot() {
   qemu_base "$disk" "$show"
   step "Booting the installed system"
   info "Log in as $(env_value USER_NAME) (password '$test_password' for a test install)"
-  info "SSH from another terminal: vm/test-vm.sh ssh"
+  info "SSH from another terminal: ssh -p $ssh_port $(env_value USER_NAME)@127.0.0.1"
   info "Changes persist on $disk until the next install"
   # Not exec: the first boot after an install clones from the served snapshot.
   serve_worktree
@@ -801,44 +690,18 @@ do_boot() {
   "${Q[@]}"
 }
 
-do_live() {
-  local show=${gui:-1}
-  need qemu-system-x86_64 qemu-img
-  find_ovmf
-  find_iso
-  [[ -f $live_disk ]] || qemu-img create -q -f qcow2 "$live_disk" "${disk_size}G"
-  cp "$OVMF_VARS" "$state/OVMF_VARS.live.fd"
-  vars="$state/OVMF_VARS.live.fd"
-  qemu_base "$live_disk" "$show"
-  Q+=(-drive "file=$iso,media=cdrom,if=none,id=cd,readonly=on" -device "ide-cd,drive=cd,bootindex=0")
-  step "Booting the live ISO (no stick: the installer gives up after ~30 s and leaves a root shell)"
-  info "Scratch disk: $live_disk (separate from the installed test disk)"
-  exec "${Q[@]}"
-}
-
-do_ssh() {
-  [[ -f $test_env ]] || die "No test config yet. Run: vm/test-vm.sh install"
-  ssh_opts
-  exec ssh "${S[@]}" "$(env_value USER_NAME)@127.0.0.1" "${ssh_args[@]}"
-}
-
 case $cmd in
   install) do_install ;;
   check)   do_check ;;
   config)  do_config ;;
   all)     do_install
-           if [[ -n $stick_dev ]]; then info "Skipping check and config (--stick: the test password is not on that install)"
-           else
-             # A failed base check still lets the config phase run, so one run reports both.
-             base_ok=1
-             ( do_check ) || base_ok=0
-             do_config "$firstboot"
-             (( base_ok )) || die "The base-system checks failed (see above); the config phase ran anyway."
-           fi ;;
+           # A failed base check still lets the config phase run, so one run reports both.
+           base_ok=1
+           ( do_check ) || base_ok=0
+           do_config 1
+           (( base_ok )) || die "The base-system checks failed (see above); the config phase ran anyway." ;;
   boot)    do_boot ;;
-  live)    do_live ;;
-  ssh)     do_ssh ;;
-  clean)   rm -f "$disk" "$live_disk" "$vars" "$state/OVMF_VARS.live.fd" "$stick_img" "$state/askpass" "$test_env"
+  clean)   rm -f "$disk" "$vars" "$stick_img" "$state/askpass" "$test_env"
            rm -rf "$git_srv"
            ok "Removed the VM files in $state (logs kept in $state/logs)" ;;
 esac

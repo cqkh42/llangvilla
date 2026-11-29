@@ -64,7 +64,6 @@ Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/wo
 | Task | What to do | Details |
 |---|---|---|
 | Refresh the installer ISO | `installer/build-usb.sh --rebuild /dev/sdX` (it warns once the cached ISO is 90 days old), for a newer live kernel and firmware on the stick | [installer: Maintenance](../installer/README.md#maintenance) |
-| Check the stick still works | `vm/test-vm.sh install --stick /dev/sdX`, then `vm/test-vm.sh boot` | [vm: Workflows](../vm/README.md#workflows) |
 
 ## Reinstalling
 
