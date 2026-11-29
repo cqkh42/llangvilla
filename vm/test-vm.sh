@@ -540,13 +540,7 @@ SH
     ok "Second run changed nothing"
   fi
 
-  step "A dry run: changes nothing, and still builds the user layer"
-  out=$(ssh_limit=1200 vm_sudo "$apply --dry-run" 2>&1) || { printf '%s\n' "$out" >&2; die "apply.sh --dry-run failed."; }
-  grep -q 'Build the user layer without switching' <<<"$out" || { printf '%s\n' "$out" >&2; die "The dry run didn't build the user layer."; }
-  if grep -Eq 'changed=[1-9]' <<<"$out"; then printf '%s\n' "$out" >&2; die "The dry run reports changes right after a clean run."; fi
-  ok "Dry run: no changes, user layer built"
-
-  # The second run took one more snapshot (the dry run takes none), then pruned: of the
+  # The second run took one more snapshot, then pruned: of the
   # snapshots before it plus that one, exactly the newest 3 must be left.
   vm_root_sh <<'SH' || die "Snapshots before upgrades are wrong (above)."
 snaps=(/.snapshots/before-upgrade-*)

@@ -158,6 +158,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** spotting a dry run by matching `--check` in the arguments missed combined flags like `-CD`, and a dry run that skipped the user layer said nothing about it. One option is easier to remember than three flags.
 
+*Replaced by 40.*
+
 ## 27. A `qdbus` for plasma-manager
 
 **Decision:** the `home_manager` role installs `qt6-tools` and links `/usr/local/bin/qdbus` to Qt 6's `qdbus`. The VM test checks it is on the PATH and that plasma-manager's panel and wallpaper scripts succeeded at login.
@@ -240,3 +242,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the installer always installs `linux` and `linux-lts`, with a systemd-boot entry for each and `linux` as the default. `KERNELS` is no longer a setting ([#85](https://github.com/cqkh42/llangvilla/issues/85)).
 
 **Why:** the LTS entry is the one undo that covers `/boot`: the ESP is FAT and outside the btrfs snapshots (10), so a mainline kernel that won't boot is otherwise a trip to the stick and `arch-chroot`. It costs about 150 MB and a second initramfs build per kernel upgrade. Nobody needed another set of kernels, so a free-form list with its validation was a setting with one value.
+
+## 40. No dry run
+
+**Decision:** `apply.sh` has no `--dry-run`, and roles need not support Ansible's check mode: the home-manager build-only task, the `check_mode: false` markers and the VM test's dry-run step are gone. A change is tried in the VM (`make vm-config`, or the full VM test), not on the machine ([#83](https://github.com/cqkh42/llangvilla/issues/83)).
+
+**Why:** a second mode that every role had to support, fragile with `command` tasks and with tasks that read what earlier ones create, for a check the VM already does better: it applies the change for real. On the machine, a bad apply is undone with the snapshot taken before it (10).
