@@ -240,8 +240,6 @@ pacman -Sy --noconfirm --needed archlinux-keyring || die "Could not refresh the 
 # mkinitcpio is named explicitly: with --noconfirm pacman would pick the first
 # 'initramfs' provider, which is not necessarily mkinitcpio.
 PKGS=(base linux-firmware mkinitcpio sudo networkmanager openssh zram-generator)
-# Two kernels: the LTS entry is the way back if a mainline upgrade breaks booting,
-# since /boot (FAT) is outside the btrfs snapshots. The first is the default entry.
 kernels=(linux linux-lts)
 PKGS+=("${kernels[@]}")
 UCODE=""
