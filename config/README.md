@@ -15,36 +15,29 @@ To change the config, see [Making a change](#making-a-change).
 ## Usage
 
 ```
-apply.sh [--no-pull] [--no-upgrade] [-- ANSIBLE-PLAYBOOK-ARGS...]
+apply.sh [--no-pull] [-- ANSIBLE-PLAYBOOK-ARGS...]
 ```
 
 Run as root. `apply.sh` does the following:
 
 1. Unless `--no-pull`: if its directory is in a git checkout, runs `git pull --ff-only` and re-runs the updated `apply.sh`.
-2. Unless `--no-upgrade`: prints the [Arch news](https://archlinux.org/news/) posted since the last upgrade (some posts announce a manual step; at a terminal it waits 20 s so you can stop), takes a [snapshot](#snapshots), then upgrades the whole system with `pacman -Syu`. On Arch, installing packages against a stale package database is a partial upgrade, which can break the system, so the playbook always starts from a current one.
-3. Installs `ansible` with pacman if `ansible-playbook` is missing.
-4. Runs `ansible-playbook site.yml` from `config/ansible/`, passing any arguments after `--`.
-5. After an upgrade, even a failed run, says what still runs old code. It never acts on it itself:
-   - **Reboot needed**: the running kernel was upgraded, so its modules are gone (plugging in new hardware can fail until you reboot).
-   - **Log out and in**: a desktop or login session still uses replaced libraries (Qt, KDE, Mesa and so on).
-   - **Services still using replaced libraries**: restart them with `systemctl restart`, or reboot.
-6. After a successful run with an upgrade, records it in `/var/lib/llangvilla/last-upgrade`: the next run's news start from there.
+2. Takes a [snapshot](#snapshots), then upgrades the whole system with `pacman -Syu`, installing `ansible` if it's missing. On Arch, installing packages against a stale package database is a partial upgrade, which can break the system, so every run starts from a current one. If the running kernel was upgraded, it says to reboot when convenient; it never reboots itself.
+3. Runs `ansible-playbook site.yml` from `config/ansible/`, passing any arguments after `--`.
 
 Only one run at a time: a second `apply.sh` while one is running exits with `Another apply.sh is already running`.
 
-Every run is also logged to `/var/log/llangvilla/apply-<date>-<time>.log` (the newest 20 are kept). A pacman lock left by a run that was cut off (a power cut, say) is removed when no pacman is running, so the next run can start.
+Output goes to the terminal; at first boot, to the journal (`journalctl -u llangvilla-firstboot.service`). A pacman lock left by a run that was cut off (a power cut, say) is removed when no pacman is running, so the next run can start.
 
 | Option | Effect |
 |---|---|
 | `--no-pull` | Apply the files as they are. Used by the VM test and for local edits |
-| `--no-upgrade` | Skip the system upgrade. A real run should upgrade |
 | `-- ARGS` | Passed to `ansible-playbook`, e.g. `-- --tags user_avatar`, `-- -v`, `-- --diff`. Each role has a tag of its own name |
 | `-h`, `--help` | Show usage |
 
 | Exit status | Meaning |
 |---|---|
 | `0` | Applied successfully |
-| non-zero | `git pull`, the system upgrade, the Ansible install or the playbook failed. The output says which |
+| non-zero | `git pull`, the snapshot, the system upgrade or the playbook failed. The output says which |
 
 ### Where it runs
 
@@ -176,7 +169,7 @@ The top bar's translucent, blurred look is [Panel Colorizer](https://github.com/
 Before every upgrade, including first boot's, `apply.sh` takes a read-only btrfs snapshot of `/` as `/.snapshots/before-upgrade-<date>-<time>` and keeps the newest 3. They are the undo for a bad Arch upgrade: re-applying the config, or reinstalling, would install the same broken packages again.
 
 - **Covered:** `/` (the system, `/etc`, `/usr`, `/var` apart from the next item).
-- **Not covered:** `/home`, `/var/log` and `/var/cache/pacman/pkg` (separate subvolumes), and `/boot` (FAT, see the kernel step below). Nor a `pacman -Syu` you run by hand, or a run with `--no-upgrade`: upgrade with `apply.sh`.
+- **Not covered:** `/home`, `/var/log` and `/var/cache/pacman/pkg` (separate subvolumes), and `/boot` (FAT, see the kernel step below). Nor a `pacman -Syu` you run by hand: upgrade with `apply.sh`.
 - **Skipped** with a note if `/` isn't btrfs or `/.snapshots` isn't a subvolume (a machine not set up by the installer).
 - **If an upgrade broke something, roll back soon.** Each `apply.sh` run takes a new snapshot and drops the oldest, so after three more runs the good one is gone.
 
@@ -262,14 +255,14 @@ The config doesn't notice what it no longer mentions: taking a package, a file o
 
 | Symptom | Cause and fix |
 |---|---|
-| `System upgrade failed` | A pacman problem (mirror, keyring, conflict). Fix it with pacman directly, or apply without upgrading: `--no-upgrade` |
+| `System upgrade failed` | A pacman problem (mirror, keyring, conflict), or a [news post](https://archlinux.org/news/) that needs a manual step. Fix it with pacman directly, then run `apply.sh` again |
 | `git pull failed` | Local changes or a diverged branch in `/opt/llangvilla`. Inspect with `git -C /opt/llangvilla status`, or apply as is with `--no-pull` |
 | `Check the login user exists` fails | `user_name` doesn't match the installer's `USER_NAME` |
 | `Check Plasma Login Manager is installed` fails | PLM is missing from the base; it comes from `installer/packages.txt` |
 | `Look up the login screen's system user` fails | PLM's system user isn't `plasmalogin`. Find it with `getent passwd \| grep -i login` and set `login_screen_greeter_user` |
 | `Apply the user layer` fails | Read the home-manager error in the output. A file it won't replace: move it aside and re-run. A Nix permission error: check `nix-daemon.socket` is running and `allowed-users` in `/etc/nix/nix.conf` (Arch's default lets every local user in) |
 | `Check out each Colloid theme` fails | GitHub unreachable, or a pinned commit no longer exists upstream. Pick another commit |
-| `First-boot configuration FAILED` on the console or at SSH login | The first run failed. Read the newest log in `/var/log/llangvilla/` (or `journalctl -u llangvilla-firstboot.service -b`), fix, then reboot to retry |
+| `First-boot configuration FAILED` on the console or at SSH login | The first run failed. Read `journalctl -u llangvilla-firstboot.service -b`, fix, then reboot to retry |
 | `Another apply.sh is already running` | Another run (the first-boot hook, or another terminal) holds the lock in `/run/llangvilla-apply.lock`. Wait for it, or check with `pgrep -af apply.sh` |
 | SSH times out for a while after many quick connections | The firewall's rate limit (6 new connections in 30 s from one address). Wait half a minute, and reuse connections in scripts: `ControlMaster`/`ControlPersist` in `~/.ssh/config` |
 | A service on the machine isn't reachable from the network | The firewall blocks incoming traffic. Open its port in the role that adds the service (`community.general.ufw`), not by hand |

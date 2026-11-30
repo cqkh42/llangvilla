@@ -343,12 +343,10 @@ vm_reboot() {
 }
 
 # The installed system runs the first-boot hook (and reboots once).
-# On failure: the hook's journal and the newest apply.sh log, then stop.
+# On failure: the hook's journal (apply.sh's output included), then stop.
 firstboot_failed() {
-  ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl -u llangvilla-firstboot.service -b --no-pager 2>/dev/null | tail -n 40 >&2 || true
-  # shellcheck disable=SC2016  # $ expands on the VM
-  vm_sudo 'bash -c "f=\$(ls -1t /var/log/llangvilla/apply-*.log 2>/dev/null | head -n1); [ -n \"\$f\" ] && { echo \"--- \$f\"; tail -n 60 \"\$f\"; }"' >&2 || true
-  die "$1 (journal and apply log above)."
+  vm_sudo journalctl -u llangvilla-firstboot.service -b --no-pager 2>/dev/null | tail -n 80 >&2 || true
+  die "$1 (journal above)."
 }
 
 wait_firstboot() {
