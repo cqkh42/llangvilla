@@ -1,6 +1,6 @@
 # installer
 
-Zero-touch Arch Linux installer on a Ventoy USB stick. Boot the stick and the machine installs itself and powers off, about 15–25 minutes later. The result is a clean base system: user, Wi-Fi, SSH, KDE Plasma, btrfs and systemd-boot. Its first boot hands over to the [config](../config/README.md).
+Zero-touch Arch Linux installer on a USB stick. Boot the stick and the machine installs itself and powers off, about 15–25 minutes later. The result is a clean base system: user, Wi-Fi, SSH, KDE Plasma, btrfs and systemd-boot. Its first boot hands over to the [config](../config/README.md).
 
 > [!WARNING]
 > The installer erases the target disk. A disk that already holds data is never erased without someone typing `YES` at the console. The stick holds your Wi-Fi password and a password hash, so keep it physically safe.
@@ -9,11 +9,10 @@ Zero-touch Arch Linux installer on a Ventoy USB stick. Boot the stick and the ma
 
 ```bash
 git clone https://github.com/cqkh42/llangvilla.git && cd llangvilla
-lsblk -d -p -o NAME,SIZE,MODEL,TRAN --filter 'TRAN=="usb"'     # find the stick
-eval "$(installer/build-usb.sh /dev/sdX)"                      # build ISO + stick, sets $V
-nano "$V/arch-autoinstall/autoinstall.env"                     # fill in the placeholders
-installer/install.sh --check "$V/arch-autoinstall/autoinstall.env"
-sync && udisksctl unmount -b "$(findmnt -no SOURCE "$V")"
+cp installer/autoinstall.env.example installer/autoinstall.env   # git ignores it
+nano installer/autoinstall.env                                   # fill in the placeholders
+lsblk -d -p -o NAME,SIZE,MODEL,TRAN --filter 'TRAN=="usb"'       # find the stick
+installer/build-usb.sh installer/autoinstall.env /dev/sdX        # build ISO + stick
 ```
 
 Then boot the target machine from the stick's UEFI entry with Secure Boot off ([Installing](#installing)).
@@ -24,28 +23,28 @@ Then boot the target machine from the stick's UEFI entry with Secure Boot off ([
 
 | File | Runs on | Purpose |
 |---|---|---|
-| `build-usb.sh` | Build computer | Builds the ISO in Docker, downloads Ventoy, writes and populates the stick |
+| `build-usb.sh` | Build computer | Builds the ISO in Docker, then the stick image, and writes it to the stick |
 | `build.sh` | Docker container | Builds the ISO with `archiso` and bakes in `install.sh` |
 | `install.sh` | Live ISO | Validates the config, partitions, runs `pacstrap`, configures the system, powers off |
-| `packages.txt` | — | Base package list. Copied onto the stick on every build, not baked into the ISO |
-| `autoinstall.env.example` | — | Template for the stick's `autoinstall.env` |
+| `packages.txt` | — | Base package list. Copied onto the stick, not baked into the ISO |
+| `autoinstall.env.example` | — | Template for your `autoinstall.env` |
 
 ### Stick layout
 
+One FAT32 partition, labelled `AUTOINSTALL`:
+
 ```
-<Ventoy data partition>
-├── arch-autoinstall.iso        custom Arch ISO (generic, no secrets)
-├── ventoy/ventoy.json          auto-boots the ISO
+├── EFI/, loader/, arch/, boot/  the custom ISO's files, which boot as they are on UEFI
 └── arch-autoinstall/
-    ├── autoinstall.env         machine settings and secrets
-    ├── packages.txt            refreshed from the repo on every build-usb.sh run
-    ├── install.sh              optional; replaces the ISO's copy (used by vm/test-vm.sh)
-    └── logs/                   install-*.log, last-status
+    ├── autoinstall.env          machine settings and secrets
+    ├── packages.txt             from the repo
+    ├── install.sh               optional; replaces the ISO's copy (used by vm/test-vm.sh)
+    └── logs/                    install-*.log, last-status
 ```
 
 ### Install sequence
 
-1. Ventoy boots `arch-autoinstall.iso`; the live system runs `/root/install.sh`.
+1. The firmware boots the live system from the stick, which runs `/root/install.sh`.
 2. `install.sh` finds `arch-autoinstall/autoinstall.env` and validates it.
 3. It connects to the network (cable, else Wi-Fi), syncs the clock and refreshes the keyring.
 4. It resolves every package name against the repositories.
@@ -62,16 +61,16 @@ Nothing is written to the target disk before step 6. A bad setting, network prob
 | | Requirement |
 |---|---|
 | Build computer | Linux with Docker and internet access |
-| USB stick | 4 GB or more (erased the first time) |
+| USB stick | 2 GB or more (erased every time) |
 | Target machine | UEFI, Secure Boot off, internal disk of 40 GB or more |
 
-Build computer packages (QEMU, OVMF and mtools are only for [`vm/`](../vm/README.md)):
+Build computer packages (QEMU, OVMF and OpenSSH are only for [`vm/`](../vm/README.md)):
 
 ```bash
 # Arch
-sudo pacman -S --needed docker qemu-desktop edk2-ovmf mtools dosfstools openssh openssl curl rsync udisks2 git
+sudo pacman -S --needed docker libarchive mtools dosfstools util-linux qemu-desktop edk2-ovmf openssh openssl git
 # Debian / Ubuntu
-sudo apt install -y docker.io qemu-system-x86 qemu-utils ovmf mtools dosfstools openssh-client openssl curl rsync udisks2 git
+sudo apt install -y docker.io libarchive-tools mtools dosfstools fdisk qemu-system-x86 qemu-utils ovmf openssh-client openssl git
 
 sudo systemctl enable --now docker
 sudo usermod -aG kvm "$USER"        # log out and in again
@@ -81,81 +80,42 @@ Docker is used even on Arch so that every build gets a clean, current Arch with 
 
 ## Building the stick
 
-### 1. Build the ISO
+### 1. Fill in the settings
 
 ```bash
-eval "$(installer/build-usb.sh)"
+cp installer/autoinstall.env.example installer/autoinstall.env
+nano installer/autoinstall.env
+installer/install.sh --check installer/autoinstall.env
 ```
 
-With no disk argument, `build-usb.sh` only builds the ISO and downloads Ventoy. The build runs in a privileged `archlinux:latest` container and takes 5–15 minutes. The ISO is cached in `~/.cache/llangvilla/iso-build/out/` and reused until `build.sh` or `install.sh` changes.
+Git ignores `autoinstall.env`, so it can stay in your checkout for the next stick. You must set `WIFI_SSID`, `WIFI_PSK` (or `''` for both on a cabled machine) and `PASSWORD_HASH` (from `openssl passwd -6`). The [configuration reference](#configuration-reference) lists every setting. `--check` reports every problem at once; `build-usb.sh` and the installer run the same check.
 
-The ISO is only a live system plus `install.sh`. Packages come from the mirrors at install time, so an old ISO still installs a current system.
+The file is sourced by bash: use single quotes, and avoid `'` in the Wi-Fi password.
 
-### 2. Write the stick
+### 2. Build and write the stick
 
 Run `lsblk -d -p -o NAME,SIZE,MODEL,TRAN --filter 'TRAN=="usb"'` with the stick unplugged and then plugged in; the new line is the stick. Check the size and model: the wrong disk will be erased.
 
 ```bash
-eval "$(installer/build-usb.sh /dev/sdX)"
+installer/build-usb.sh installer/autoinstall.env /dev/sdX
 ```
 
-It refuses anything that isn't a whole USB disk, and asks you to type the disk path before installing Ventoy. A stick that already has Ventoy is kept (`--force` reinstalls it), so re-running it on a prepared stick is safe: it refreshes the ISO (if changed) and `packages.txt`, writes `ventoy/ventoy.json` and the `autoinstall.env` template only if they are missing, and finishes with `install.sh --check` on the stick's `autoinstall.env`. `$V` is the stick's mount point.
+It checks the settings, then refuses anything that isn't a whole USB disk, so it fails before the long build. Then it:
 
-`build-usb.sh` usage:
+1. Builds the ISO in a privileged `archlinux:latest` container (5–15 minutes). The ISO is cached in `~/.cache/llangvilla/iso-build/out/` and reused until `build.sh` or `install.sh` changes; `--rebuild` forces a new one.
+2. Builds the stick image without root: one FAT32 partition with the ISO's files and `arch-autoinstall/`.
+3. Asks you to type the disk path, then erases the stick and writes the image with `dd`. The image is deleted afterwards, as it holds your secrets.
 
-| Argument | Effect |
-|---|---|
-| `DISK` (or `$DISK`) | Whole USB disk to build, e.g. `/dev/sdb`. Omit to only build the ISO |
-| `--rebuild`, `-r` | Rebuild the ISO even if the cached one is current |
-| `--force`, `-f` | Wipe the stick and reinstall Ventoy |
+Without the disk it stops after the image (`~/.cache/llangvilla/stick.img`), and with no arguments after the ISO.
 
-It prints shell assignments on stdout for `eval`: `ISO`, `VENTOY_DIR` and, with a disk, `V`. It can also run straight from GitHub, using the files from `main`:
-
-```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/cqkh42/llangvilla/refs/heads/main/installer/build-usb.sh)" _ /dev/sdX
-```
-
-### 3. Configure
-
-Edit the settings on the stick and validate them:
-
-```bash
-nano "$V/arch-autoinstall/autoinstall.env"
-installer/install.sh --check "$V/arch-autoinstall/autoinstall.env"
-```
-
-You must set `WIFI_SSID`, `WIFI_PSK` (or `''` for both on a cabled machine) and `PASSWORD_HASH` (from `openssl passwd -6`). The [configuration reference](#configuration-reference) lists every setting. `--check` reports every problem at once; the installer runs the same check before touching anything.
-
-The file is sourced by bash: use single quotes, and avoid `'` in the Wi-Fi password.
-
-### 4. Ventoy configuration
-
-`ventoy/ventoy.json` makes Ventoy boot the ISO after 10 seconds:
-
-```json
-{
-  "control": [
-    { "VTOY_MENU_TIMEOUT": "10" },
-    { "VTOY_DEFAULT_IMAGE": "/arch-autoinstall.iso" }
-  ]
-}
-```
-
-If the stick already has a `ventoy.json` without this entry, `build-usb.sh` warns and leaves it alone: merge the two `control` entries by hand. Remove `VTOY_DEFAULT_IMAGE` to choose the image manually each time.
-
-### 5. Eject
-
-```bash
-sync
-udisksctl unmount -b "$(findmnt -no SOURCE "$V")"
-```
+The ISO is only a live system plus `install.sh`. Packages come from the mirrors at install time, so an old ISO still installs a current system. To change a setting later, edit `autoinstall.env` on the stick (any computer mounts it), or re-run `build-usb.sh`.
 
 ## Installing
 
 1. Plug in the stick, and an Ethernet cable if available.
 2. In the firmware setup (`F2` on a Dell), set boot mode to **UEFI** and turn **Secure Boot off**.
 3. Open the one-time boot menu (`F12`) and choose the stick's **UEFI** entry.
-4. Ventoy boots the ISO after 10 seconds. The installer prints its plan and the target disk.
+4. The installer prints its plan and the target disk.
 5. Confirm:
    - **Blank disk:** a `CONFIRM_SECONDS` countdown runs; any key aborts.
    - **Disk with data:** the installer waits for `YES`; anything else aborts without erasing.
@@ -164,13 +124,11 @@ udisksctl unmount -b "$(findmnt -no SOURCE "$V")"
 
 What a good install looks like is what `vm/test-vm.sh check` checks ([vm: Base system](../vm/README.md#base-system-check)).
 
-If Ventoy hangs after selecting the ISO, reboot and use Ventoy's GRUB2 mode (`F1` in the Ventoy menu shows the keys).
-
 ## Configuration reference
 
 ### `autoinstall.env`
 
-Lives only on the stick, in `arch-autoinstall/`. The template is `autoinstall.env.example`. "Template" is the value shipped in the template, and an unset variable falls back to its default. `0`/`1` settings accept only those values.
+Your copy (`installer/autoinstall.env`, ignored by git) is copied onto the stick, in `arch-autoinstall/`. The template is `autoinstall.env.example`. "Template" is the value shipped in the template, and an unset variable falls back to its default. `0`/`1` settings accept only those values.
 
 **Network**
 
@@ -227,7 +185,7 @@ To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prom
 
 ### `packages.txt`
 
-The base package list, one or more names per line, with `#` comments. It is copied onto the stick by every `build-usb.sh` run, so changing it needs no ISO rebuild. Names are checked against the repositories before the disk is touched.
+The base package list, one or more names per line, with `#` comments. `build-usb.sh` copies it onto the stick, so changing it needs no ISO rebuild. Names are checked against the repositories before the disk is touched.
 
 The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `openssh`, `zram-generator`, `linux` and `linux-lts` (with `linux` as the default boot entry), CPU microcode, `btrfs-progs` (btrfs root), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `sshd`, and `plasmalogin` (the login screen) and `bluetooth` if they are installed.
 
@@ -249,10 +207,10 @@ The unit only runs while `/var/lib/llangvilla/firstboot.done` is absent, and tha
 
 | Change | Steps |
 |---|---|
-| Base packages | Edit `packages.txt`, run `vm/test-vm.sh`, commit, re-run `build-usb.sh /dev/sdX` |
+| Base packages | Edit `packages.txt`, run `vm/test-vm.sh`, commit, re-run `build-usb.sh` |
 | Apps, theming, settings | Change `config/`, not the installer ([config](../config/README.md)) |
-| Wi-Fi, user, hostname, disk | Edit `autoinstall.env` on the stick, then run `install.sh --check` on it |
-| Installer | Edit `install.sh`, run `vm/test-vm.sh`, commit, re-run `build-usb.sh /dev/sdX` (rebuilds the ISO) |
+| Wi-Fi, user, hostname, disk | Edit your `autoinstall.env`, re-run `build-usb.sh` (or edit the copy on the stick and run `install.sh --check` on it) |
+| Installer | Edit `install.sh`, run `vm/test-vm.sh`, commit, re-run `build-usb.sh` (rebuilds the ISO) |
 | Live environment | `build-usb.sh --rebuild` every few months, for newer kernel and firmware on the ISO |
 
 ## Optional extras
@@ -274,23 +232,21 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 | Symptom | Cause and fix |
 |---|---|
 | ISO build fails | Usually a network or mirror hiccup; the last 30 lines of output say. Re-run |
-| `ventoy.json exists but does not auto-boot` | Merge the entries from [Ventoy configuration](#4-ventoy-configuration) into the existing file |
-| `Could not mount automatically` | Unplug and replug the stick, then copy the files by hand (see [Write the stick](#2-write-the-stick)) |
+| `is not attached over USB, refusing` | Wrong disk, or a card reader that isn't USB. Check with `lsblk` |
 
 ### Booting the stick
 
 | Symptom | Cause and fix |
 |---|---|
-| "Verification failed", blue Ventoy screen | Secure Boot is on. Turn it off |
-| Stick missing from the boot menu | Incomplete write or an unusual port. Try another port; re-run `build-usb.sh` |
-| Black screen after choosing the ISO | Use Ventoy's GRUB2 mode (`F1` for keys) |
+| Stick refused or a security warning | Secure Boot is on. Turn it off |
+| Stick missing from the boot menu | Not booted in UEFI mode, an incomplete write or an unusual port. Check the firmware's boot mode, try another port, re-run `build-usb.sh` |
 | Installed system boots back into the stick | Remove the stick, or put the internal disk first in the boot order |
 
 ### During the install
 
 | Message | Cause and fix |
 |---|---|
-| `Could not find arch-autoinstall/autoinstall.env` | Run `lsblk -f` and mount the exFAT data partition (or Ventoy's `/dev/mapper/…` device) on `/mnt/usbdata`. Check the folder is named `arch-autoinstall` |
+| `Could not find arch-autoinstall/autoinstall.env` | Run `lsblk -f`: the stick's partition is `AUTOINSTALL`. Check the folder on it is named `arch-autoinstall` |
 | `autoinstall.env has problems` | Fix the listed settings |
 | `Some packages … do not exist` | Typo or renamed package in `packages.txt` or `EXTRA_PACKAGES`. The pacman error names it |
 | `No wireless interface found` | Missing firmware or unsupported chip. Install over Ethernet |
@@ -314,12 +270,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 
 ## Security
 
-- The repository is public. Secrets exist only on the stick:
-
-  | Secret | Location |
-  |---|---|
-  | Wi-Fi SSID and passphrase | `arch-autoinstall/autoinstall.env` |
-  | Password hash | `arch-autoinstall/autoinstall.env` (`PASSWORD_HASH`) |
+- The repository is public. The secrets (Wi-Fi SSID and passphrase, `PASSWORD_HASH`) exist only in your `autoinstall.env` and its copy on the stick. `build-usb.sh` deletes the stick image after writing it.
 
 - `.gitignore` excludes `autoinstall.env`, `*.iso` and `*.qcow2`. A password hash can be cracked offline, so never commit one.
 - SSH is on, with password login (Arch's stock `sshd` settings), so it is only as strong as `USER_NAME`'s password: use a strong one you don't use elsewhere. Root can't log in over SSH. Only the LAN can reach it (behind the router's NAT), and the firewall rate-limits it.

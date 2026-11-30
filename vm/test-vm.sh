@@ -7,8 +7,8 @@
 #
 # Commands:
 #   all       (default) install, check, then config
-#   install   blank virtual disk + the ISO + a small virtual USB stick with test
-#             config; waits until the installer powers the VM off
+#   install   blank virtual disk + a virtual USB stick built by installer/build-usb.sh
+#             from the ISO and a test config; waits until the installer powers the VM off
 #   check     boots the installed disk headless, checks the base system over SSH,
 #             powers off
 #   config    boots the installed disk headless, applies the working tree's config/
@@ -34,9 +34,6 @@
 #   --baked          use the install.sh baked into the ISO. By default the working
 #                    tree's install.sh goes on the test stick and replaces it, so
 #                    installer changes can be tested without rebuilding the ISO
-#   --stick DEV      install from a REAL stick (e.g. /dev/sdb) instead of the ISO +
-#                    test stick, exactly as the real machine would (needs sudo). Its
-#                    own autoinstall.env is used, so `check` cannot log in; use `boot`.
 #   --gui / --headless   show or hide the VM window (default: shown for boot/live only)
 #   --disk-size GB   size of the virtual target disk (default 60)
 #   --timeout MIN    give up on the install after this long (default 90). Every SSH
@@ -54,7 +51,7 @@ state="$cache/vm"
 disk="$state/disk.qcow2"
 live_disk="$state/live-disk.qcow2"
 vars="$state/OVMF_VARS.fd"
-stick_img="$state/stick.img"
+stick_img="$cache/stick.img"   # written by installer/build-usb.sh
 test_env="$state/autoinstall.env"
 ssh_port="${VM_SSH_PORT:-2222}"
 memory="${VM_MEMORY:-4G}"
@@ -83,7 +80,7 @@ case "${1:-}" in
   all|install|check|config|boot|ssh|live|clean) cmd=$1; shift ;;
   -h|--help) usage; exit 0 ;;
 esac
-iso="${ISO:-}" base_env="$ai/autoinstall.env.example" firstboot=1 baked=0 stick_dev=""
+iso="${ISO:-}" base_env="$ai/autoinstall.env.example" firstboot=1 baked=0
 gui="" disk_size=60 timeout_min=90 ssh_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -91,7 +88,6 @@ while [[ $# -gt 0 ]]; do
     --env)       base_env=$2; shift ;;
     --no-firstboot) firstboot=0 ;;
     --baked)     baked=1 ;;
-    --stick)     stick_dev=$2; shift ;;
     --gui)       gui=1 ;;
     --headless)  gui=0 ;;
     --disk-size) disk_size=$2; shift ;;
@@ -272,18 +268,14 @@ make_test_env() {
   ok "Test config: $test_env (password '$test_password')"
 }
 
-# A small unpartitioned FAT image attached as a USB stick, like the Ventoy data partition.
+# The real stick's image, from installer/build-usb.sh, with the test config.
 make_stick() {
-  need mkfs.fat mmd mcopy
-  rm -f "$stick_img"
-  mkfs.fat -C -n AUTOINSTALL "$stick_img" 65536 >/dev/null
-  mmd -i "$stick_img" ::/arch-autoinstall
-  mcopy -i "$stick_img" "$test_env" ::/arch-autoinstall/autoinstall.env
-  mcopy -i "$stick_img" "$ai/packages.txt" ::/arch-autoinstall/packages.txt
+  need sfdisk mkfs.fat bsdtar mmd mcopy
+  ISO=$iso "$ai/build-usb.sh" "$test_env"
   if (( baked )); then
     info "Using the install.sh baked into the ISO (--baked)"
   else
-    mcopy -i "$stick_img" "$ai/install.sh" ::/arch-autoinstall/install.sh
+    MTOOLS_SKIP_CHECK=1 mcopy -i "$stick_img@@1M" "$ai/install.sh" ::/arch-autoinstall/install.sh
     info "Using the working tree's install.sh (no ISO rebuild needed; --baked to test the ISO's copy)"
   fi
   ok "Test stick image: $stick_img"
@@ -340,7 +332,7 @@ vm_root_sh() {
 vm_up() {
   local show=${gui:-0}
   [[ -f $disk && -f $vars ]] || die "No installed VM disk. Run: vm/test-vm.sh install"
-  [[ -f $test_env ]] || die "No test config (this needs the test password; not available after --stick)."
+  [[ -f $test_env ]] || die "No test config. Run: vm/test-vm.sh install"
   need qemu-system-x86_64 ssh
   find_ovmf
   vm_user=$(env_value USER_NAME)
@@ -415,28 +407,13 @@ do_install() {
   ok "Blank ${disk_size} GB disk, fresh UEFI variables"
   qemu_base "$disk" "$show"
 
-  if [[ -n $stick_dev ]]; then
-    [[ -b $stick_dev ]] || die "$stick_dev is not a block device"
-    [[ $(lsblk -dnro TRAN "$stick_dev") == usb ]] || die "$stick_dev is not a USB disk, refusing"
-    if lsblk -nro MOUNTPOINT "$stick_dev" | grep -q .; then
-      die "$stick_dev is mounted. Unmount it first (installer/README.md, Eject)"
-    fi
-    step "Installing from the real stick $stick_dev (Ventoy menu, then the installer)"
-    warn "This uses the stick's own autoinstall.env: its countdown applies, and a pinned"
-    warn "TARGET_DISK will not exist in the VM (the installer then stops safely)."
-    Q=(sudo "${Q[@]}"
-       -drive "file=$stick_dev,format=raw,if=none,id=stick"
-       -device qemu-xhci -device "usb-storage,drive=stick,removable=on,bootindex=0")
-  else
-    find_iso
-    step "Preparing the test stick"
-    make_test_env
-    if (( firstboot )); then snapshot_worktree; fi
-    make_stick
-    Q+=(-drive "file=$iso,media=cdrom,if=none,id=cd,readonly=on" -device "ide-cd,drive=cd,bootindex=0"
-        -drive "file=$stick_img,format=raw,if=none,id=stick"
-        -device qemu-xhci -device "usb-storage,drive=stick,removable=on")
-  fi
+  find_iso
+  step "Preparing the test stick"
+  make_test_env
+  if (( firstboot )); then snapshot_worktree; fi
+  make_stick
+  Q+=(-drive "file=$stick_img,format=raw,if=none,id=stick"
+      -device qemu-xhci -device "usb-storage,drive=stick,removable=on,bootindex=0")
 
   step "Installing (the VM powers off when done; timeout ${timeout_min} min)"
   (( show )) || info "Headless. Watch it with --gui. Typical: 10-25 min with KVM"
@@ -444,16 +421,9 @@ do_install() {
   (( rc == 124 )) && warn "Timed out after ${timeout_min} minutes"
   (( rc != 0 && rc != 124 )) && warn "QEMU exited with status $rc"
 
-  if [[ -n $stick_dev ]]; then
-    (( rc == 0 )) || die "Install did not finish cleanly."
-    ok "VM powered off. Logs are in arch-autoinstall/logs/ on the stick."
-    info "Look around with: vm/test-vm.sh boot"
-    return 0
-  fi
-
   logs="$state/logs/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$logs"
-  mcopy -n -s -i "$stick_img" ::/arch-autoinstall/logs/ "$logs/" 2>/dev/null || true
+  MTOOLS_SKIP_CHECK=1 mcopy -n -s -i "$stick_img@@1M" ::/arch-autoinstall/logs/ "$logs/" 2>/dev/null || true
   status=$(cat "$logs"/logs/last-status 2>/dev/null || true)
   info "Installer logs copied to $logs/logs/"
   case "$status" in
@@ -816,14 +786,11 @@ case $cmd in
   check)   do_check ;;
   config)  do_config ;;
   all)     do_install
-           if [[ -n $stick_dev ]]; then info "Skipping check and config (--stick: the test password is not on that install)"
-           else
-             # A failed base check still lets the config phase run, so one run reports both.
-             base_ok=1
-             ( do_check ) || base_ok=0
-             do_config "$firstboot"
-             (( base_ok )) || die "The base-system checks failed (see above); the config phase ran anyway."
-           fi ;;
+           # A failed base check still lets the config phase run, so one run reports both.
+           base_ok=1
+           ( do_check ) || base_ok=0
+           do_config "$firstboot"
+           (( base_ok )) || die "The base-system checks failed (see above); the config phase ran anyway." ;;
   boot)    do_boot ;;
   live)    do_live ;;
   ssh)     do_ssh ;;

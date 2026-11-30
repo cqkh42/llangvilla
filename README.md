@@ -8,7 +8,7 @@ The repository has three independent parts:
 
 | Part | Directory | Purpose | Runs |
 |---|---|---|---|
-| Installer | [`installer/`](installer/README.md) | Ventoy USB stick that wipes the machine and installs a clean base system | On a reinstall |
+| Installer | [`installer/`](installer/README.md) | USB stick that wipes the machine and installs a clean base system | On a reinstall |
 | Config | [`config/`](config/README.md) | Personalises the installed system: apps, theming, settings. Ansible for the system, then Nix home-manager for the user's home | On first boot, then whenever the config changes |
 | VM | [`vm/`](vm/README.md) | Runs the installer and the config from the working tree in a QEMU VM | Before changes reach the real machine |
 
@@ -33,9 +33,9 @@ flowchart LR
 Reinstall the machine from scratch:
 
 ```bash
-eval "$(installer/build-usb.sh /dev/sdX)"                   # build the stick
-nano "$V/arch-autoinstall/autoinstall.env"                  # fill in Wi-Fi and password hash
-installer/install.sh --check "$V/arch-autoinstall/autoinstall.env"
+cp installer/autoinstall.env.example installer/autoinstall.env
+nano installer/autoinstall.env                              # fill in Wi-Fi and password hash
+installer/build-usb.sh installer/autoinstall.env /dev/sdX   # build the stick
 # boot the machine from the stick; it installs and powers off
 ```
 
@@ -94,4 +94,4 @@ All checks are `make` targets, used by CI too (`.github/workflows/lint.yml`). Th
 
 Install the linters, at the versions CI uses, with `pip install -r .github/lint/requirements.txt`. Dependencies are bumped by Dependabot and a weekly upstream check ([maintenance: dependency bumps](docs/maintenance.md#dependency-bumps)).
 
-Never commit real Wi-Fi credentials, password hashes or a filled-in `autoinstall.env`. They live only on the USB stick (see [Security](installer/README.md#security)).
+Never commit real Wi-Fi credentials, password hashes or a filled-in `autoinstall.env`. They live only in your ignored `installer/autoinstall.env` and on the USB stick (see [Security](installer/README.md#security)).
