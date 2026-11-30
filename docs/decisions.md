@@ -80,7 +80,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 13. The VM test runs the real first boot on the working tree
 
-**Decision:** the test serves a snapshot of the working tree to the VM, whose first boot runs the real hook on it. The config phase then checks what the config produced, logs in through a test-only autologin, and re-applies (#26). Narrowed by 41: results are checked only where a bug once failed silently.
+**Decision:** the test serves a snapshot of the working tree to the VM, whose first boot runs the real hook on it. The config phase then checks what the config produced, logs in through a test-only autologin, and re-applies (#26). Narrowed by 42: results are checked only where a bug once failed silently.
 
 **Why:** the hand-over is the most fragile path, and it used to be tested only against `main`. The result checks catch changes that "succeed" without landing. On its first run this found a real bug: the login screen's colour scheme was rewritten on every apply after a reboot.
 
@@ -113,6 +113,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** not now (#29). First check whether the router already gives the machine a name.
 
 ## 19. Open: upgrading Ventoy on an existing stick
+
+**Moot since 41:** there is no Ventoy.
 
 **Not decided yet.** Today `build-usb.sh` keeps whatever Ventoy a stick already has, so a newer pinned Ventoy only reaches new sticks, or ones rebuilt with `--force` (which wipes them). Ventoy's own non-destructive update (`Ventoy2Disk.sh -u`) could become an `--update-ventoy` option.
 
@@ -249,8 +251,14 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** a second mode that every role had to support, fragile with `command` tasks and with tasks that read what earlier ones create, for a check the VM already does better: it applies the change for real. On the machine, a bad apply is undone with the snapshot taken before it (10).
 
-## 41. The VM test keeps its spine and the checks for past silent bugs
+## 41. One plain FAT32 stick, no Ventoy
 
-**Decision:** `vm/test-vm.sh` installs, checks the base system, runs the real first boot, applies again expecting `changed=0`, reboots, logs in and re-applies. Beyond that it checks a result only where a change once succeeded without landing, with the decision each check comes from (`check_past_bugs` and the desktop login). `vm/checks/config.sh`, the fake-snapshot pruning test, the firewall, zswap, mirror and man-page checks, and the `--stick`, `--baked` and `--no-firstboot` options and the `live` and `ssh` commands are gone ([#73](https://github.com/cqkh42/llangvilla/issues/73)).
+**Decision:** the stick is one FAT32 partition holding the custom ISO's files and `arch-autoinstall/`, built as an image without root and written with `dd` by `build-usb.sh` (`ENV_FILE DISK`). Ventoy, its pin and upstream check, `ventoy.json`, the stick syncing and the `curl | bash` and `eval` modes are gone, and so is `test-vm.sh --stick`. The VM test boots the same image as a USB disk ([#74](https://github.com/cqkh42/llangvilla/issues/74)). Replaces 19.
 
-**Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM: Ventoy is still checked by the upstream check, and the stick is proved when it is used.
+**Why:** the stick holds one ISO, so Ventoy's menu bought nothing but a pinned tool to watch, a stick to sync and an open question about upgrading it. The Arch live system finds its files by a marker file on any removable partition, so the extracted ISO boots as it is on UEFI, which `install.sh` already requires. The custom ISO stays, so the install still needs no typing, and the stick is erased and rewritten every time instead of kept in sync, with your filled-in `autoinstall.env` kept in the checkout (ignored by git).
+
+## 42. The VM test keeps its spine and the checks for past silent bugs
+
+**Decision:** `vm/test-vm.sh` installs, checks the base system, runs the real first boot, applies again expecting `changed=0`, reboots, logs in and re-applies. Beyond that it checks a result only where a change once succeeded without landing, with the decision each check comes from (`check_past_bugs` and the desktop login). `vm/checks/config.sh`, the fake-snapshot pruning test, the firewall, zswap, mirror and man-page checks, and the `--baked` and `--no-firstboot` options and the `live` and `ssh` commands are gone ([#73](https://github.com/cqkh42/llangvilla/issues/73)).
+
+**Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM; it is proved when it is used.

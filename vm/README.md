@@ -1,18 +1,18 @@
 # vm
 
-Runs the installer and the config from the working tree in a QEMU VM with UEFI firmware. It needs no USB stick or spare hardware, and only writes to `~/.cache/llangvilla/vm/`. Use it to test changes before they reach the real machine, and to see what the result looks like.
+Runs the installer and the config from the working tree in a QEMU VM with UEFI firmware. It needs no USB stick or spare hardware, and only writes to `~/.cache/llangvilla/vm/` and the stick image, `~/.cache/llangvilla/stick.img`. Use it to test changes before they reach the real machine, and to see what the result looks like.
 
 ## Quick start
 
 ```bash
-eval "$(installer/build-usb.sh)"       # build the ISO once
+installer/build-usb.sh                 # build the ISO once
 vm/test-vm.sh                          # install, check the base, apply the config
 vm/test-vm.sh boot                     # open the result in a window (user jack, password test)
 ```
 
 ## Requirements
 
-- QEMU, OVMF (UEFI firmware), mtools, dosfstools, OpenSSH and OpenSSL. Package names are in [installer: Requirements](../installer/README.md#requirements).
+- QEMU, OVMF (UEFI firmware), bsdtar, mtools, dosfstools, sfdisk, OpenSSH and OpenSSL. Package names are in [installer: Requirements](../installer/README.md#requirements).
 - An ISO from `installer/build-usb.sh`. The newest one in the cache is used by default.
 - Write access to `/dev/kvm`: run `sudo usermod -aG kvm "$USER"`, then log in again. Without it QEMU falls back to software emulation, and an install takes hours.
 
@@ -27,7 +27,7 @@ vm/test-vm.sh [COMMAND] [OPTIONS]
 | Command | Description |
 |---|---|
 | `all` | Default. `install`, then `check`, then `config` |
-| `install` | Fresh disk and test stick, boot the ISO, wait for the installer to power off, collect its logs |
+| `install` | Fresh disk and test stick, boot the stick, wait for the installer to power off, collect its logs |
 | `check` | Boot the installed disk headless and verify the base system over SSH |
 | `config` | Boot the installed disk, apply the working tree's `config/`, verify, power off. Repeatable |
 | `boot` | Boot the installed disk in a window. Changes persist until the next `install` |
@@ -37,7 +37,7 @@ vm/test-vm.sh [COMMAND] [OPTIONS]
 
 | Option | Default | Description |
 |---|---|---|
-| `--iso FILE` | `$ISO`, else newest cached | ISO to boot |
+| `--iso FILE` | `$ISO`, else newest cached | ISO to build the test stick from |
 | `--env FILE` | `installer/autoinstall.env.example` | Base env for the test stick; placeholders are filled and test overrides appended |
 | `--gui`, `--headless` | headless, except `boot` | Show or hide the VM window |
 | `--disk-size GB` | `60` | Size of the virtual target disk |
@@ -64,7 +64,7 @@ The test `autoinstall.env` is the template with these overrides:
 - the test password hash (the test logs in over SSH with that password);
 - `CONFIG_REPO_URL` pointing at a snapshot of the working tree, served to the VM ([below](#first-boot-from-the-working-tree)).
 
-The working tree's `install.sh` and `packages.txt` go on the stick, and the ISO's installer hands over to that `install.sh`, so installer changes need no ISO rebuild.
+The stick is the real one: `installer/build-usb.sh` builds its image from the ISO and the test `autoinstall.env`, and the VM boots it as a USB disk. The working tree's `install.sh` and `packages.txt` go on it, and the ISO's installer hands over to that `install.sh`, so installer changes need no ISO rebuild.
 
 ### Base system (`check`)
 
@@ -108,7 +108,7 @@ The test shares one SSH connection for all its commands (`ControlMaster`), becau
 The VM is wired, virtual and has no real firmware, so a pass here doesn't cover the hardware ([#37](https://github.com/cqkh42/llangvilla/issues/37) is the checklist for the first real install):
 
 - **Wi-Fi**: the live installer's `iwctl` path, and the installed system actually connecting (only the profile file is checked).
-- **The machine's firmware**: Ventoy booting on it, `bootctl` creating a firmware boot entry, fwupd finding real updates.
+- **The machine's firmware**: booting the stick on it, `bootctl` creating a firmware boot entry, fwupd finding real updates.
 - **The prompts**: the test stick skips the countdown and erases a blank disk; the `YES` prompt for a disk with data is never shown.
 - **A pinned `TARGET_DISK`**: the test uses `auto`.
 - **Real hardware under Plasma**: the GPU at the monitor's resolution, audio, Bluetooth, SMART on a real disk.
@@ -124,12 +124,12 @@ The VM is wired, virtual and has no real firmware, so a pass here doesn't cover 
 
 ## Files
 
-All under `~/.cache/llangvilla/vm/`:
+All under `~/.cache/llangvilla/vm/`, except the test stick's image, `~/.cache/llangvilla/stick.img`:
 
 | Path | Contents |
 |---|---|
 | `disk.qcow2`, `OVMF_VARS.fd` | Installed VM disk and its UEFI variables |
-| `stick.img`, `autoinstall.env` | Test stick image and its env (mode 600) |
+| `autoinstall.env` | The test stick's env (mode 600) |
 | `askpass` | Hands the test password to `ssh` |
 | `logs/<timestamp>/` | Installer logs copied from the test stick |
 

@@ -7,8 +7,8 @@
 #
 # Commands:
 #   all       (default) install, check, then config
-#   install   blank virtual disk + the ISO + a small virtual USB stick with test
-#             config; waits until the installer powers the VM off
+#   install   blank virtual disk + a virtual USB stick built by installer/build-usb.sh
+#             from the ISO and a test config; waits until the installer powers the VM off
 #   check     boots the installed disk headless, checks the base system over SSH,
 #             powers off
 #   config    boots the installed disk headless, applies the working tree's config/
@@ -42,7 +42,7 @@ cache="${XDG_CACHE_HOME:-$HOME/.cache}/llangvilla"
 state="$cache/vm"
 disk="$state/disk.qcow2"
 vars="$state/OVMF_VARS.fd"
-stick_img="$state/stick.img"
+stick_img="$cache/stick.img"   # written by installer/build-usb.sh
 test_env="$state/autoinstall.env"
 ssh_port="${VM_SSH_PORT:-2222}"
 memory="${VM_MEMORY:-4G}"
@@ -250,15 +250,11 @@ make_test_env() {
   ok "Test config: $test_env (password '$test_password')"
 }
 
-# A small unpartitioned FAT image attached as a USB stick, like the Ventoy data partition.
+# The real stick's image, from installer/build-usb.sh, with the test config.
 make_stick() {
-  need mkfs.fat mmd mcopy
-  rm -f "$stick_img"
-  mkfs.fat -C -n AUTOINSTALL "$stick_img" 65536 >/dev/null
-  mmd -i "$stick_img" ::/arch-autoinstall
-  mcopy -i "$stick_img" "$test_env" ::/arch-autoinstall/autoinstall.env
-  mcopy -i "$stick_img" "$ai/packages.txt" ::/arch-autoinstall/packages.txt
-  mcopy -i "$stick_img" "$ai/install.sh" ::/arch-autoinstall/install.sh
+  need sfdisk mkfs.fat bsdtar mmd mcopy
+  ISO=$iso "$ai/build-usb.sh" "$test_env"
+  MTOOLS_SKIP_CHECK=1 mcopy -i "$stick_img@@1M" "$ai/install.sh" ::/arch-autoinstall/install.sh
   ok "Test stick image: $stick_img"
 }
 
@@ -386,14 +382,14 @@ do_install() {
   cp "$OVMF_VARS" "$vars"
   ok "Blank ${disk_size} GB disk, fresh UEFI variables"
   qemu_base "$disk" "$show"
+
   find_iso
   step "Preparing the test stick"
   make_test_env
   snapshot_worktree
   make_stick
-  Q+=(-drive "file=$iso,media=cdrom,if=none,id=cd,readonly=on" -device "ide-cd,drive=cd,bootindex=0"
-      -drive "file=$stick_img,format=raw,if=none,id=stick"
-      -device qemu-xhci -device "usb-storage,drive=stick,removable=on")
+  Q+=(-drive "file=$stick_img,format=raw,if=none,id=stick"
+      -device qemu-xhci -device "usb-storage,drive=stick,removable=on,bootindex=0")
 
   step "Installing (the VM powers off when done; timeout ${timeout_min} min)"
   (( show )) || info "Headless. Watch it with --gui. Typical: 10-25 min with KVM"
@@ -403,7 +399,7 @@ do_install() {
 
   logs="$state/logs/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$logs"
-  mcopy -n -s -i "$stick_img" ::/arch-autoinstall/logs/ "$logs/" 2>/dev/null || true
+  MTOOLS_SKIP_CHECK=1 mcopy -n -s -i "$stick_img@@1M" ::/arch-autoinstall/logs/ "$logs/" 2>/dev/null || true
   status=$(cat "$logs"/logs/last-status 2>/dev/null || true)
   info "Installer logs copied to $logs/logs/"
   case "$status" in

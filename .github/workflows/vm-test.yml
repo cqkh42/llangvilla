@@ -50,7 +50,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf \
-            mtools dosfstools openssh-client
+            mtools dosfstools fdisk libarchive-tools openssh-client
 
       - name: Build the ISO
         run: installer/build-usb.sh
