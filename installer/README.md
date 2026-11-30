@@ -222,7 +222,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 | SSH refused | Log in as the user (`jack`) with its password (root is locked and can't log in over SSH) |
 | First-boot hook fails | `journalctl -u llangvilla-firstboot.service -b`. Clone errors are the hook's (network, URL, branch); later errors are the [config's](../config/README.md#troubleshooting) |
 | First boot is slow | Expected: the config runs before the login screen, with no time limit. Don't power off. Watch it on the console, over SSH or on `Ctrl+Alt+F2` (`journalctl -fu llangvilla-firstboot.service`) |
-| `First-boot configuration FAILED` on the console or at SSH login | See `/var/log/llangvilla/` and `journalctl -u llangvilla-firstboot.service -b`. Fix, then reboot to retry; the notice goes away after a successful run |
+| `First-boot configuration FAILED` on the console or at SSH login | See `journalctl -u llangvilla-firstboot.service -b`. Fix, then reboot to retry; the notice goes away after a successful run |
 
 ## Security
 

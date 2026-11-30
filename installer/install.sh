@@ -406,7 +406,7 @@ on_exit() {
   mkdir -p /etc/issue.d /etc/motd.d
   printf '%s\n' \
     "First-boot configuration FAILED (exit $rc). It runs again on the next boot." \
-    "Logs: /var/log/llangvilla/ and journalctl -u llangvilla-firstboot.service" "" \
+    "Log: journalctl -u llangvilla-firstboot.service -b" "" \
     | tee "/etc/issue.d/$notice.issue" > "/etc/motd.d/$notice"
 }
 trap on_exit EXIT

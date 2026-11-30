@@ -43,17 +43,6 @@ if [[ ${LLANGVILLA_APPLY_LOCKED:-} != 1 ]]; then
   exec 9>/run/llangvilla-apply.lock
   flock -n 9 || die "Another apply.sh is already running."
   export LLANGVILLA_APPLY_LOCKED=1
-
-  # Everything from here on also goes to a log file (the re-run inherits it). Keeps
-  # the newest 20.
-  log_dir=/var/log/llangvilla
-  mkdir -p "$log_dir"
-  log="$log_dir/apply-$(date +%Y%m%d-%H%M%S).log"
-  : > "$log"   # exists before the cleanup below counts the files
-  exec > >(exec 9>&-; tee -a "$log") 2>&1   # tee must not hold the lock
-  say "Logging to $log"
-  # shellcheck disable=SC2012  # our own fixed-pattern filenames
-  ls -1t "$log_dir"/apply-*.log | tail -n +21 | xargs -r rm -f
 fi
 
 # 1. Update the checkout, then re-run the (possibly new) copy of this script.

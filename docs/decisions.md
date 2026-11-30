@@ -42,6 +42,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 6. First boot: everything before the login screen, no time limit
 
+*Amended by 46:* the log is the unit's journal, not `/var/log/llangvilla/`.
+
 **Decision:** the whole config runs at first boot, before the login screen, with no time limit. The clone retries for about 5 minutes; a failure leaves a notice on the console and in SSH logins; every run is logged in `/var/log/llangvilla/`; a stale pacman lock is removed when no pacman runs (#17).
 
 **Why:** killing the run mid `pacman -Syu`, as the old 30-minute limit could, may break the system. The machine isn't in use yet, and SSH and `Ctrl+Alt+F2` work meanwhile.
@@ -291,8 +293,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** most settings had one value forever, yet each carried a default, a validation rule, a code path, a README row and a template line. A fixed value in one place is the same seam to the config (1), and the user and host name were already public in the template and `host.json`. The VM test overrides what it must through the same file, so nothing new was needed for it. The `YES` guard and the countdown stay: they stop a disk being wiped by mistake.
 
-## 46. `apply.sh` keeps its core: lock, log, pull, snapshot, upgrade, apply
+## 46. `apply.sh` keeps its core: lock, pull, snapshot, upgrade, apply
 
-**Decision:** `apply.sh` no longer reports re-logins or services on replaced libraries, only a kernel upgrade ("reboot when convenient"). It no longer fetches the Arch news or keeps `/var/lib/llangvilla/last-upgrade`: reading the news is a step in `docs/maintenance.md`. `--no-upgrade` is gone, so every run snapshots and upgrades, and ansible is installed by the same `pacman -Syu`. The lock, the log, the stale pacman lock removal and the snapshot stay ([#77](https://github.com/cqkh42/llangvilla/issues/77)). Amends 5.
+**Decision:** `apply.sh` no longer reports re-logins or services on replaced libraries, only a kernel upgrade ("reboot when convenient"). It no longer fetches the Arch news or keeps `/var/lib/llangvilla/last-upgrade`: reading the news is a step in `docs/maintenance.md`. `--no-upgrade` is gone, so every run snapshots and upgrades, and ansible is installed by the same `pacman -Syu`. Its own log files in `/var/log/llangvilla/` are gone too: a manual run's output is on the terminal, and first boot's is in the unit's journal. The lock, the stale pacman lock removal and the snapshot stay ([#77](https://github.com/cqkh42/llangvilla/issues/77)). Amends 5.
 
 **Why:** after a weekly upgrade on a desktop the answer is nearly always "reboot when convenient", so the scan of every process for replaced libraries told you little; a missing kernel module directory is the one case that bites. The news pause was 20 seconds just before `--noconfirm`, easy to miss, and needed an embedded Python program and a stamp file. Skipping the upgrade is the partial upgrade that 5 rules out, and its only other use, the VM test, stopped needing it in 42. The stale-lock removal stays because first boot is unattended and retries every boot: a lock left by a power cut would fail it forever.
