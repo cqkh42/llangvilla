@@ -20,7 +20,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 3. Ansible for the system, Nix home-manager for the user
 
-**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix.
+**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix. Kept by 44.
 
 **Why:** declarative, pinned user settings that can roll back. Nix GUI apps need nixGL on Arch, Nix Qt plugins can't load into Arch's Qt, and system users (the login screen) can't see the Nix profile.
 
@@ -277,7 +277,13 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** about 250 lines of scripts, generated units, a login script and VM checks for five messages, two of which stock Plasma components already give. The apply reminder nagged about a habit, and the sign-in reminder about a one-off that a failed push reports anyway; keeping either alone would keep the whole notice path. Lost: alerts for btrfs error counters and scrub results, which no stock component shows; the scrub still runs monthly and logs its result, and the real answer to a dying disk is backups (#20).
 
-## 44. The installer's settings are the secrets only
+## 44. Nix stays, on unstable with weekly bumps
+
+**Decision:** Nix and home-manager stay for the user layer (3), on nixpkgs unstable, home-manager master and plasma-manager trunk with Dependabot's weekly bumps (15), and will take the rest of the dotfiles too (#15). The `nix` role's `nix-users` group tasks are gone ([#76](https://github.com/cqkh42/llangvilla/issues/76)).
+
+**Why:** Nix is kept for an immutable, reproducible home: dropping it for plain files copied by Ansible would lose read-only dotfiles, pinned tool versions and generation rollback. Release branches were considered and turned down: new versions every week are wanted, and the lock still pins each one. Arch's Nix already lets every local user use the daemon, so the group was never needed.
+
+## 45. The installer's settings are the secrets only
 
 **Decision:** `autoinstall.env` holds `WIFI_SSID`, `WIFI_PSK` and `PASSWORD_HASH`. The machine's facts (host name, timezone, locale, keymaps, user, repository) and the test knobs (`TARGET_DISK`, `CONFIRM_SECONDS`, `ON_FAILURE`, `CONFIG_REPO_URL`) are a fixed block at the top of `install.sh`, which the stick's file is sourced after and can override. `WIFI_HIDDEN`, `NONBLANK_DISK`, `EXTRA_PACKAGES`, `LOCK_ROOT`, `CONFIG_REPO_BRANCH`, `CONFIG_ENTRYPOINT` and `FIRSTBOOT_REBOOT_AFTER` are gone: the root account is always locked, a disk with data always needs `YES`, the hook always runs `config/apply.sh` from the default branch and reboots once. `--check` only looks for placeholders, the hash and the Wi-Fi password length, and `make lint-env` is gone ([#82](https://github.com/cqkh42/llangvilla/issues/82)). Follows 21, 38 and 39.
 

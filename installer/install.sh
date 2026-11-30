@@ -32,7 +32,7 @@ CFG=""                        # set once the stick is found
 CHECK_ONLY=0
 
 # ---------------------------------------------------------------- the machine
-# One machine, so its facts are fixed here (docs/decisions.md, 44). The stick's
+# One machine, so its facts are fixed here (docs/decisions.md, 45). The stick's
 # autoinstall.env is sourced after this block, so it can override any of them;
 # vm/test-vm.sh overrides TARGET_DISK, CONFIRM_SECONDS, ON_FAILURE and CONFIG_REPO_URL.
 HOST_NAME=optiplex
