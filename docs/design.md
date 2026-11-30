@@ -9,7 +9,7 @@ An OptiPlex that installs itself from a USB stick and boots to a Mac-like KDE Pl
 | Layer | Owns | Where |
 |---|---|---|
 | Base (installer) | Arch Linux, systemd-boot, btrfs, KDE Plasma on Wayland, Plasma Login Manager | [`installer/`](../installer/README.md) |
-| System (Ansible) | Apps, the system-wide Colloid theme, fonts, the login screen's look, the avatar, Nix, housekeeping | [`config/ansible`](../config/README.md) |
+| System (Ansible) | Apps, the system-wide Colloid theme, fonts, the login screen's look, the avatar, Nix, cleanup timers | [`config/ansible`](../config/README.md) |
 | User (home-manager + plasma-manager) | The Mac-like layout, theme selection, shortcuts, dotfiles; pinned by `flake.lock` | [`config/home`](../config/README.md#user-layer) |
 
 The VM test is the proof: it installs, applies the config twice (the second run must change nothing), logs in and checks what you would see ([vm](../vm/README.md)).

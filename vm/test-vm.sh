@@ -181,7 +181,11 @@ ssh() {
 
 # Values the test env sets, read in a subshell so they cannot clobber ours.
 # shellcheck source=/dev/null
-env_value() { (set +u; source "$test_env" >/dev/null 2>&1; printf '%s' "${!1:-${2:-}}"); }
+# A setting as install.sh sees it: its fixed machine block, then the stick's env.
+env_value() {
+  (set +u; source <(sed -n '/^# -* the machine$/,/^$/p' "$ai/install.sh")
+   source "$test_env" >/dev/null 2>&1; printf '%s' "${!1:-${2:-}}")
+}
 
 # A snapshot of the working tree, uncommitted and untracked (not ignored) files
 # included, as a bare repo the VM can clone over git's "dumb HTTP" (plain files).
@@ -236,11 +240,9 @@ make_test_env() {
     echo "# ---- test-vm.sh overrides (later assignments win) ----"
     echo "TARGET_DISK=auto"
     echo "CONFIRM_SECONDS=0"
-    echo "NONBLANK_DISK=ask"
     echo "ON_FAILURE=poweroff"
     echo "PASSWORD_HASH='${hash}'"
     echo "CONFIG_REPO_URL='$git_url'"
-    echo "CONFIG_REPO_BRANCH=main"
   } >> "$test_env"
   chmod 600 "$test_env"
   bash "$ai/install.sh" --check "$test_env" >/dev/null || {
@@ -341,12 +343,10 @@ vm_reboot() {
 }
 
 # The installed system runs the first-boot hook (and reboots once).
-# On failure: the hook's journal and the newest apply.sh log, then stop.
+# On failure: the hook's journal (apply.sh's output included), then stop.
 firstboot_failed() {
-  ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl -u llangvilla-firstboot.service -b --no-pager 2>/dev/null | tail -n 40 >&2 || true
-  # shellcheck disable=SC2016  # $ expands on the VM
-  vm_sudo 'bash -c "f=\$(ls -1t /var/log/llangvilla/apply-*.log 2>/dev/null | head -n1); [ -n \"\$f\" ] && { echo \"--- \$f\"; tail -n 60 \"\$f\"; }"' >&2 || true
-  die "$1 (journal and apply log above)."
+  vm_sudo journalctl -u llangvilla-firstboot.service -b --no-pager 2>/dev/null | tail -n 80 >&2 || true
+  die "$1 (journal above)."
 }
 
 wait_firstboot() {
@@ -363,7 +363,7 @@ wait_firstboot() {
   done
   ok "First-boot hook finished"
   # Its reboot happened already if the marker was there when we looked.
-  if (( waited )) && [[ $(env_value FIRSTBOOT_REBOOT_AFTER 1) == 1 ]]; then
+  if (( waited )); then
     info "Waiting for its automatic reboot..."
     ssh_close
     sleep 30
@@ -417,10 +417,8 @@ do_check() {
 
   step "Checking the base system"
   # Expected values go in as environment variables; the checks run on the VM.
-  printf -v remote 'PW=%q EXP_HOST=%q EXP_USER=%q EXP_REAL=%q EXP_TZ=%q EXP_LOCALE=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q EXP_LOCK_ROOT=%q bash -s' \
-    "$test_password" "$(env_value HOST_NAME)" "$vm_user" "$(env_value REAL_NAME)" \
-    "$(env_value TIMEZONE)" "$(env_value LOCALE)" \
-    "$(env_value WIFI_SSID)" "$(env_value CONFIG_REPO_URL)" "$(env_value LOCK_ROOT 1)"
+  printf -v remote 'PW=%q EXP_USER=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q bash -s' \
+    "$test_password" "$vm_user" "$(env_value WIFI_SSID)" "$(env_value CONFIG_REPO_URL)"
   # shellcheck disable=SC2029  # expanding on the client side is the point
   # Up to 5 minutes for systemd to settle, 1 for the login screen.
   ssh_limit=600 ssh "${S[@]}" "$vm_user@127.0.0.1" "$remote" < "$repo/vm/checks/base.sh" || fails=1
@@ -464,33 +462,6 @@ do_config() {
   else
     ok "Second run changed nothing"
   fi
-
-  step "Checking the housekeeping timers and services"
-  local timer timers=""
-  for timer in paccache btrfs-scrub@- llangvilla-nix-cleanup llangvilla-firmware-check \
-               llangvilla-disk-check llangvilla-apply-reminder; do timers+="$timer.timer "; done
-  vm_sudo systemctl is-enabled --quiet "$timers" || die "A housekeeping timer is not enabled (one of: $timers)."
-  ssh_limit=900 vm_sudo systemctl start llangvilla-nix-cleanup.service \
-    || { vm_sudo journalctl -u llangvilla-nix-cleanup.service -b --no-pager -o cat >&2 || true; die "The Nix cleanup failed (journal above)."; }
-  ok "Nix cleanup ran"
-  # The VM has no updatable firmware, so the check must say so (it never fails its unit).
-  ssh_limit=600 vm_sudo systemctl start llangvilla-firmware-check.service || die "The firmware check service failed."
-  out=$(vm_sudo journalctl -u llangvilla-firmware-check.service -b --no-pager -o cat 2>&1 || true)
-  grep -q '^No firmware updates\.$' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "The firmware check didn't run cleanly (journal above)."; }
-  ok "Firmware check ran (no updates, as expected in a VM)"
-  # The VM's virtio disk has no SMART and a fresh btrfs has no errors.
-  ssh_limit=600 vm_sudo systemctl start llangvilla-disk-check.service || die "The disk check service failed."
-  out=$(vm_sudo journalctl -u llangvilla-disk-check.service -b --no-pager -o cat 2>&1 || true)
-  grep -q '^No disk problems found\.$' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "The disk check didn't run cleanly (journal above)."; }
-  ok "Disk check ran (no problems)"
-  # apply.sh has just upgraded, so the reminder must count 0 days and leave no notice.
-  vm_sudo systemctl start llangvilla-apply-reminder.service || die "The apply reminder service failed."
-  out=$(vm_sudo journalctl -u llangvilla-apply-reminder.service -b --no-pager -o cat 2>&1 || true)
-  grep -q '^Last apply: 0 days ago' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "The apply reminder didn't see the last upgrade (journal above)."; }
-  ok "Apply reminder ran (last upgrade: today)"
 
   step "Rebooting to check the result comes up"
   vm_reboot
@@ -543,13 +514,12 @@ SH
   ok "Login screen scheme and Plasma style stylesheets are right"
 }
 
-# check_desktop's test autologin and notice. A run that stopped part-way through it
-# leaves them on the disk, which `config` reuses: clear them before checking anything.
+# check_desktop's test autologin. A run that stopped part-way through it leaves it
+# on the disk, which `config` reuses: clear it before checking anything.
 desktop_test_dropin=/etc/plasmalogin.conf.d/99-vm-test-autologin.conf
-desktop_test_notice=/etc/motd.d/llangvilla-vmtest
 clear_desktop_test() {
-  vm_sudo rm -f "$desktop_test_dropin" "$desktop_test_notice" \
-    || die "Could not remove an earlier run's test autologin ($desktop_test_dropin) and notice."
+  vm_sudo rm -f "$desktop_test_dropin" \
+    || die "Could not remove an earlier run's test autologin ($desktop_test_dropin)."
 }
 
 # Log in through a test-only autologin (never part of config/), check what Plasma
@@ -572,10 +542,6 @@ timeout 10 man -P cat plasmalogin.conf 2>/dev/null </dev/null | grep -i -A3 -E '
 test -f /usr/share/wayland-sessions/plasma.desktop
 mkdir -p ${dropin%/*}
 printf '[Autologin]\nUser=%s\nSession=plasma\n' "$vm_user" > $dropin
-# A notice, for notices.nix to show at login. /etc/motd.d only exists once a check
-# has written one (they mkdir it themselves), so make it here too.
-mkdir -p /etc/motd.d
-printf 'VM test notice: shown at desktop login.\n' > $desktop_test_notice
 SH
   vm_reboot
   ssh "${S[@]}" "$vm_user@127.0.0.1" \
@@ -617,15 +583,6 @@ SH
   done
   ok "Panels and wallpaper applied at login (plasma-manager's desktop scripts)"
 
-  # notices.nix logs each notice its notification service accepted.
-  out=$(vm_sudo journalctl -b -t llangvilla-notices --no-pager -o cat 2>&1 || true)
-  grep -qx 'shown llangvilla-vmtest' <<<"$out" \
-    || { printf '%s\n' "${out:-nothing logged}" >&2; die "The test notice was not shown at login (notices.nix; journal above)."; }
-  ok "The pending notice was shown as a desktop notification (screenshot: desktop-after-login)"
-  # The VM user never signs in to GitHub, so the setup reminder must show.
-  grep -qx 'shown setup-gh' <<<"$out" \
-    || { printf '%s\n' "${out:-nothing logged}" >&2; die "The GitHub sign-in reminder was not shown at login (notices.nix; journal above)."; }
-  ok "The GitHub sign-in reminder was shown"
 
   for f in "${gtk_files[@]}"; do
     ssh "${S[@]}" "$vm_user@127.0.0.1" test -L "$f" || replaced+=("$f")

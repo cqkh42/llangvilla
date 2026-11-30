@@ -57,7 +57,7 @@ vm/test-vm.sh [COMMAND] [OPTIONS]
 
 ### Test stick (`install`)
 
-The test `autoinstall.env` is the template with these overrides:
+The test `autoinstall.env` is the template, filled in, with these overrides of `install.sh`'s fixed values:
 
 - `TARGET_DISK=auto` and `CONFIRM_SECONDS=0`;
 - `ON_FAILURE=poweroff`, so a failure ends the VM instead of waiting at a shell;
@@ -93,9 +93,9 @@ In `all`, the first-boot hook has already applied the config, so the config phas
 
 1. Copies the working tree's `config/` to `~/llangvilla-worktree` in the VM.
 2. Runs `config/apply.sh --no-pull` as root, and fails if the playbook fails.
-3. Runs it again and fails if any task reports a change. Then checks the housekeeping timers are enabled (the monthly btrfs scrub too), and runs the Nix cleanup, the firmware check, the disk check and the apply reminder once: the VM has no updatable firmware and no SMART disk, so the checks must report nothing, and the reminder must count the upgrade that just happened.
+3. Runs it again and fails if any task reports a change.
 4. Reboots and checks that systemd reports `running` and the display manager is active, runs the checks for past silent bugs (below), then saves a screenshot of the login screen.
-5. Logs in through a **test-only autologin** (a drop-in in `/etc/plasmalogin.conf.d/` written by the test, never part of `config/`), waits for Plasma, saves a screenshot of the desktop and checks that the session has home-manager's variables, the colour scheme from `config/home/theme.json` was applied at login, plasma-manager's panel and wallpaper scripts succeeded (they need `qdbus`), and a test notice it left in `/etc/motd.d/` and the GitHub sign-in reminder were shown as notifications (`notices.nix` logs each one). It reports whether Plasma replaced home-manager's GTK files, then re-applies with the session running and fails if home-manager clashes or the GTK files aren't its own again. The autologin is removed at the end.
+5. Logs in through a **test-only autologin** (a drop-in in `/etc/plasmalogin.conf.d/` written by the test, never part of `config/`), waits for Plasma, saves a screenshot of the desktop and checks that the session has home-manager's variables, the colour scheme from `config/home/theme.json` was applied at login, plasma-manager's panel and wallpaper scripts succeeded (they need `qdbus`). It reports whether Plasma replaced home-manager's GTK files, then re-applies with the session running and fails if home-manager clashes or the GTK files aren't its own again. The autologin is removed at the end.
 
 The test checks results only where a past change succeeded without landing, which only a look at the result catches; everything else is left to the play failing. `check_past_bugs` in `vm/test-vm.sh` holds these, each with the decision it comes from: the login screen's colour scheme (decision 13), and no stale stylesheets in Colloid's Plasma style (28). Add a check there only for a bug like that, not to restate what a task already guarantees.
 

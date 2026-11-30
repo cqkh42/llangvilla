@@ -20,11 +20,13 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 3. Ansible for the system, Nix home-manager for the user
 
-**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix.
+**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix. Kept by 44.
 
 **Why:** declarative, pinned user settings that can roll back. Nix GUI apps need nixGL on Arch, Nix Qt plugins can't load into Arch's Qt, and system users (the login screen) can't see the Nix profile.
 
 ## 4. The base holds only what boots to a usable desktop
+
+*Amended by 43:* Discover is back, without PackageKit, for firmware updates.
 
 **Decision:** `installer/packages.txt` is Plasma, the login manager, drivers, audio, Bluetooth, networking, and `nano` as a rescue editor. Everything else, including build tools, man pages, reflector and the firewall's settings page, is in the config. Discover, `print-manager` and `plasma-vault` were dropped (#25).
 
@@ -32,11 +34,15 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 5. Every apply upgrades the whole system, and only reports what needs a restart
 
+*Amended by 46:* only a kernel upgrade is reported.
+
 **Decision:** `apply.sh` runs `pacman -Syu` first, every time. Afterwards it reports a needed reboot (kernel upgraded), re-login (a session on replaced libraries) or service restarts. It never reboots or restarts anything itself (#17).
 
 **Why:** on Arch, installing against a stale package database is a partial upgrade. Rebooting or restarting unasked would break first boot, which runs before the login screen.
 
 ## 6. First boot: everything before the login screen, no time limit
+
+*Amended by 46:* the log is the unit's journal, not `/var/log/llangvilla/`.
 
 **Decision:** the whole config runs at first boot, before the login screen, with no time limit. The clone retries for about 5 minutes; a failure leaves a notice on the console and in SSH logins; every run is logged in `/var/log/llangvilla/`; a stale pacman lock is removed when no pacman runs (#17).
 
@@ -73,6 +79,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Why:** cheap defence in depth: a new listening service has to be a decision. ufw is simple and backs Plasma's firewall settings page; firewalld's zones matter for laptops, not a desktop that doesn't move.
 
 ## 12. Weekly housekeeping
+
+*Amended by 43:* the firmware check is gone, and home-manager prunes its generations and the Nix store.
 
 **Decision:** weekly timers keep the last 3 versions of each package, delete home-manager generations older than 30 days and collect Nix garbage, and check for firmware updates. The firmware check only notifies, through the login message; installing stays manual (#30).
 
@@ -144,6 +152,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 24. Notices: in the login message and on the desktop
 
+*Replaced by 43.*
+
 **Decision:** checks that find something write `/etc/motd.d/llangvilla-*`; an autostart entry from home-manager shows each one as a notification at desktop login. New checks: disk health weekly (SMART, btrfs errors, the monthly scrub) and an apply reminder after 14 days. `apply.sh` prints the Arch news since the last upgrade before upgrading ([#41](https://github.com/cqkh42/llangvilla/issues/41), [#42](https://github.com/cqkh42/llangvilla/issues/42)).
 
 **Why:** the login message only shows over SSH and on the console, so on a desktop the firmware notice went unseen. With no backups yet (17), a failing disk needs saying early; and upgrades happen only when `apply.sh` is run, so it needs a nudge and the news that may need a manual step.
@@ -182,6 +192,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Why:** Colloid's app icons (Files, Firefox, Settings) are pictures on white tiles, and its Dark set reuses the light ones, so the dock stayed light under a dark theme; they are embedded PNGs, so they can't be recoloured. Brightness & Color carries Plasma's light/dark switch, which has nothing to switch between with one Global Theme for both, and Plasma 6.8 has no setting to hide just that row; brightness and Night Light stay in System Settings. Colloid's Plasma style draws the launcher's `start-here-kde` icon as an Apple logo.
 
 ## 30. Git identity and GitHub login; setup reminders at login
+
+*Amended by 43:* there is no reminder at login; signing in is a step in [maintenance: Reinstalling](maintenance.md#reinstalling).
 
 **Decision:** `git.nix` sets the name and GitHub's noreply address, and includes an untracked `~/.config/git/local` for anything private. `gh` comes from home-manager over HTTPS and is git's credential helper for github.com. Signing in (`gh auth login`) stays a one-time step by hand. `notices.nix` shows a reminder at each desktop login until it's done. Further one-time user steps go in the same place, as offline checks ([#61](https://github.com/cqkh42/llangvilla/pull/61)).
 
@@ -263,7 +275,31 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 **Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM; it is proved when it is used.
 
-## 43. No Panel Colorizer: Plasma's own translucent top bar
+## 43. No notices of our own: Plasma warns, the docs remind
+
+**Decision:** the housekeeping checks (firmware, disk health, the apply reminder), their `/etc/motd.d` notices and `notices.nix`, which showed them and the GitHub sign-in reminder at desktop login, are gone. Plasma warns instead: `plasma-disks` (already in the base) when SMART says a disk is failing, and Discover's tray icon when fwupd finds firmware updates. Discover is installed without `packagekit-qt6`, so it can't see Arch packages and `apply.sh` stays the only upgrade path (4). Home-manager's own `autoExpire` user timer replaces the Nix cleanup unit, with the same 30 days. Applying and `gh auth login` are routine tasks in `docs/maintenance.md`, not nudges. The installer's first-boot failure notice on the console and over SSH stays ([#80](https://github.com/cqkh42/llangvilla/issues/80)). Replaces 24.
+
+**Why:** about 250 lines of scripts, generated units, a login script and VM checks for five messages, two of which stock Plasma components already give. The apply reminder nagged about a habit, and the sign-in reminder about a one-off that a failed push reports anyway; keeping either alone would keep the whole notice path. Lost: alerts for btrfs error counters and scrub results, which no stock component shows; the scrub still runs monthly and logs its result, and the real answer to a dying disk is backups (#20).
+
+## 44. Nix stays, on unstable with weekly bumps
+
+**Decision:** Nix and home-manager stay for the user layer (3), on nixpkgs unstable, home-manager master and plasma-manager trunk with Dependabot's weekly bumps (15), and will take the rest of the dotfiles too (#15). The `nix` role's `nix-users` group tasks are gone ([#76](https://github.com/cqkh42/llangvilla/issues/76)).
+
+**Why:** Nix is kept for an immutable, reproducible home: dropping it for plain files copied by Ansible would lose read-only dotfiles, pinned tool versions and generation rollback. Release branches were considered and turned down: new versions every week are wanted, and the lock still pins each one. Arch's Nix already lets every local user use the daemon, so the group was never needed.
+
+## 45. The installer's settings are the secrets only
+
+**Decision:** `autoinstall.env` holds `WIFI_SSID`, `WIFI_PSK` and `PASSWORD_HASH`. The machine's facts (host name, timezone, locale, keymaps, user, repository) and the test knobs (`TARGET_DISK`, `CONFIRM_SECONDS`, `ON_FAILURE`, `CONFIG_REPO_URL`) are a fixed block at the top of `install.sh`, which the stick's file is sourced after and can override. `WIFI_HIDDEN`, `NONBLANK_DISK`, `EXTRA_PACKAGES`, `LOCK_ROOT`, `CONFIG_REPO_BRANCH`, `CONFIG_ENTRYPOINT` and `FIRSTBOOT_REBOOT_AFTER` are gone: the root account is always locked, a disk with data always needs `YES`, the hook always runs `config/apply.sh` from the default branch and reboots once. `--check` only looks for placeholders, the hash and the Wi-Fi password length, and `make lint-env` is gone ([#82](https://github.com/cqkh42/llangvilla/issues/82)). Follows 21, 38 and 39.
+
+**Why:** most settings had one value forever, yet each carried a default, a validation rule, a code path, a README row and a template line. A fixed value in one place is the same seam to the config (1), and the user and host name were already public in the template and `host.json`. The VM test overrides what it must through the same file, so nothing new was needed for it. The `YES` guard and the countdown stay: they stop a disk being wiped by mistake.
+
+## 46. `apply.sh` keeps its core: lock, pull, snapshot, upgrade, apply
+
+**Decision:** `apply.sh` no longer reports re-logins or services on replaced libraries, only a kernel upgrade ("reboot when convenient"). It no longer fetches the Arch news or keeps `/var/lib/llangvilla/last-upgrade`: reading the news is a step in `docs/maintenance.md`. `--no-upgrade` is gone, so every run snapshots and upgrades, and ansible is installed by the same `pacman -Syu`. Its own log files in `/var/log/llangvilla/` are gone too: a manual run's output is on the terminal, and first boot's is in the unit's journal. The lock, the stale pacman lock removal and the snapshot stay ([#77](https://github.com/cqkh42/llangvilla/issues/77)). Amends 5.
+
+**Why:** after a weekly upgrade on a desktop the answer is nearly always "reboot when convenient", so the scan of every process for replaced libraries told you little; a missing kernel module directory is the one case that bites. The news pause was 20 seconds just before `--noconfirm`, easy to miss, and needed an embedded Python program and a stamp file. Skipping the upgrade is the partial upgrade that 5 rules out, and its only other use, the VM test, stopped needing it in 42. The stale-lock removal stays because first boot is unattended and retries every boot: a lock left by a power cut would fail it forever.
+
+## 47. No Panel Colorizer: Plasma's own translucent top bar
 
 **Decision:** replaces the Panel Colorizer part of 34. The `plasma_widgets` role, Panel Colorizer's settings in `plasma.nix`, its upstream check and its two VM checks are gone. The top bar uses Plasma's `translucent` panel opacity, blurred by KWin's blur effect; icons get Plasma's normal hover highlight, not an accent tint ([#75](https://github.com/cqkh42/llangvilla/issues/75)).
 

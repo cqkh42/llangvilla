@@ -96,7 +96,7 @@ in
     panels = [
       # Top bar: launcher on the left; tray, weather and clock on the right. No menus
       # (apps use their ☰ menus, see apps.nix). Plasma's own translucency, blurred
-      # by KWin (decision 43).
+      # by KWin (decision 47).
       {
         location = "top";
         height = 28;
