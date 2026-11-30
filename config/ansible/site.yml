@@ -44,7 +44,7 @@
       tags: [user_avatar]
     - role: nix
       tags: [nix]
-    - role: housekeeping   # after nix: its cleanup service uses it
+    - role: housekeeping
       tags: [housekeeping]
     - role: home_manager   # the user layer builds on everything above
       tags: [home_manager]
