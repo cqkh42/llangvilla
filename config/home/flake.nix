@@ -2,18 +2,21 @@
   # The user layer (config/README.md, "User layer"): home-manager owns $HOME.
   # Ansible's home_manager role applies it with:
   #   nix run path:config/home#home-manager -- switch -b backup --flake path:config/home#<user>
-  # Inputs are fetched with git (shallow) and pinned by flake.lock; update them
-  # deliberately with `nix flake update`, test in the VM, then commit the lock.
+  # Inputs are fetched with git (shallow) and pinned by flake.lock. nixpkgs and
+  # home-manager follow a release branch: a lock update brings fixes only, and the
+  # move to the next release (May and November) is a deliberate edit here.
+  # plasma-manager has no releases, so it is pinned to a commit; bump the rev by
+  # hand. Test any bump in the VM (docs/maintenance.md, "Dependency bumps").
   description = "llangvilla user layer: home-manager on Arch";
 
   inputs = {
-    nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixos-unstable&shallow=1";
+    nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixos-26.11&shallow=1";
     home-manager = {
-      url = "git+https://github.com/nix-community/home-manager?ref=master&shallow=1";
+      url = "git+https://github.com/nix-community/home-manager?ref=release-26.11&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     plasma-manager = {
-      url = "git+https://github.com/nix-community/plasma-manager?ref=trunk&shallow=1";
+      url = "git+https://github.com/nix-community/plasma-manager?ref=trunk&rev=a19a2a029fa180911bd89c554dca1616e10f4c1d&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

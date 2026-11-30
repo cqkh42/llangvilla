@@ -29,4 +29,13 @@
 
   # Applied by Ansible, not read interactively: keep the run's output short.
   news.display = "silent";
+
+  # Weekly (a user timer, caught up at the next login if missed): delete generations
+  # older than 30 days, so the user layer can be rolled back that far, then collect
+  # whatever in the Nix store nothing uses any more.
+  services.home-manager.autoExpire = {
+    enable = true;
+    frequency = "weekly";
+    store.cleanup = true;
+  };
 }

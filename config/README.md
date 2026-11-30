@@ -88,7 +88,7 @@ config/
         ├── login_screen/          Plasma Login Manager: wallpaper, colours, icons, cursor, font
         ├── user_avatar/           user avatar, through AccountsService
         ├── nix/                   Nix from pacman, daemon socket, flakes
-        ├── housekeeping/          timers: package cache, Nix cleanup, btrfs scrub; firmware, disk and apply checks
+        ├── housekeeping/          timers: package cache, btrfs scrub; firmware, disk and apply checks
         ├── home_manager/          runs home-manager switch as the user
         └── login_shell/           zsh from pacman as the login user's shell (after home_manager)
 ```
@@ -110,7 +110,6 @@ config/
 | `user_avatar_src` | `roles/user_avatar/defaults/main.yml` | `assets/avatar.png` | The login user's picture, on the login screen and in Plasma |
 | `login_screen_wallpaper_*` | `roles/login_screen/defaults/main.yml` | `assets/seafront-3840x2160.jpg`; name and size from `look` | Installed as the `Seafront` wallpaper package, used by the login screen, and by the desktop and lock screen (`config/home/modules/plasma.nix`) |
 | `housekeeping_apply_max_days` | `roles/housekeeping/defaults/main.yml` | `14` | The apply reminder writes a notice once the last successful upgrade by `apply.sh` is older than this |
-| `housekeeping_nix_keep` | `roles/housekeeping/defaults/main.yml` | `30d` | Home-manager generations older than this are deleted weekly, then unused Nix store paths: the user layer can be rolled back this far |
 | `home_manager_flake_dir` | `roles/home_manager/defaults/main.yml` | `config/home` next to the playbook | The flake to apply |
 | `login_screen_config_file` | `roles/login_screen/defaults/main.yml` | `/etc/plasmalogin.conf.d/10-llangvilla.conf` | Where the wallpaper setting goes |
 
@@ -122,7 +121,7 @@ config/
 nix run path:config/home#home-manager -- switch -b backup --flake path:config/home#<user>   # user from host.json
 ```
 
-- **Pinned.** `flake.lock` fixes nixpkgs, home-manager and plasma-manager. Nothing changes until you run `nix flake update` in `config/home`, test in the VM and commit the new lock.
+- **Pinned.** nixpkgs and home-manager follow a release branch (`nixos-26.11`, `release-26.11`) and plasma-manager is pinned to a commit in `flake.nix`; `flake.lock` fixes the exact commits. Lock updates bring the release's fixes only. Moving to the next release (May and November) or a newer plasma-manager is an edit to `flake.nix` ([maintenance: Dependency bumps](../docs/maintenance.md#dependency-bumps)).
 - **`path:`, not git.** The checkout in `/opt/llangvilla` belongs to root and the VM test copies `config/` without `.git`; a `path:` reference works for both.
 - **Existing files are backed up once.** `-b backup` moves a file home-manager would replace to `*.backup` (the stock `~/.bashrc` becomes `~/.bashrc.backup`). A later clash on the same file replaces that backup instead of failing the switch (`HOME_MANAGER_BACKUP_OVERWRITE`), so edit dotfiles in the repo, not on the machine. The three GTK files are overwritten without any backup, since Plasma's GTK sync may rewrite them (`gtk.nix`).
 - **First run is slow.** It fetches nixpkgs and downloads from cache.nixos.org, which first boot waits for (it has no time limit). Later runs take seconds.
@@ -222,11 +221,12 @@ Timers from the `housekeeping` role; nothing runs during an apply.
 | Timer | When | Does |
 |---|---|---|
 | `paccache.timer` | Weekly | Keeps the last 3 versions of each package in `/var/cache/pacman/pkg/` (enough to downgrade from) |
-| `llangvilla-nix-cleanup.timer` | Weekly | Deletes home-manager generations older than `housekeeping_nix_keep`, then runs `nix-collect-garbage` |
 | `btrfs-scrub@-.timer` | Monthly | btrfs-progs' own scrub of `/`: reads every block and checks its checksum |
 | `llangvilla-firmware-check.timer` | Weekly | Checks LVFS for firmware updates (`fwupd`). Install them with `sudo fwupdmgr update`, then reboot. It never installs anything itself |
 | `llangvilla-disk-check.timer` | Weekly | SMART health of every disk `smartctl` can see, btrfs's error counters on `/`, and the last scrub's result |
 | `llangvilla-apply-reminder.timer` | Daily | Whether the last successful upgrade by `apply.sh` is older than `housekeeping_apply_max_days` (14) |
+
+home-manager cleans up after itself with a user timer (`home.nix`): weekly, it deletes its generations older than 30 days (the user layer can be rolled back that far), then collects whatever in the Nix store nothing uses.
 
 The checks never fail their unit. When they find something, they write a **notice**: a file in `/etc/motd.d/llangvilla-*`, which the login message shows over SSH and on the text console. At each desktop login, `config/home/modules/notices.nix` shows every notice as a notification that stays until dismissed (so does the installer's first-boot failure notice). A clean check removes its notice.
 

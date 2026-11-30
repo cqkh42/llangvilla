@@ -24,7 +24,8 @@ updates:
       linters:
         patterns: ["*"]
 
-  # nixpkgs, home-manager and plasma-manager in config/home/flake.lock.
+  # nixpkgs and home-manager in config/home/flake.lock, within their release
+  # branch (flake.nix). plasma-manager is pinned to a commit there, so it stays.
   - package-ecosystem: nix
     directory: /config/home
     target-branch: develop

@@ -20,7 +20,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 3. Ansible for the system, Nix home-manager for the user
 
-**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix.
+**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix. Kept, and pinned to a NixOS release, by 43.
 
 **Why:** declarative, pinned user settings that can roll back. Nix GUI apps need nixGL on Arch, Nix Qt plugins can't load into Arch's Qt, and system users (the login screen) can't see the Nix profile.
 
@@ -74,7 +74,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 12. Weekly housekeeping
 
-**Decision:** weekly timers keep the last 3 versions of each package, delete home-manager generations older than 30 days and collect Nix garbage, and check for firmware updates. The firmware check only notifies, through the login message; installing stays manual (#30).
+**Decision:** weekly timers keep the last 3 versions of each package, delete home-manager generations older than 30 days and collect Nix garbage, and check for firmware updates. The firmware check only notifies, through the login message; installing stays manual (#30). The Nix part is home-manager's own service since 43.
 
 **Why:** the package cache and the Nix store only grow otherwise. BIOS updates need a reboot, so they're a deliberate act.
 
@@ -92,7 +92,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 15. Dependency bumps: Dependabot wherever it can, an upstream check for the rest
 
-**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31). Since 36 all three merge themselves into `develop`.
+**Decision:** Dependabot bumps GitHub Actions, the pinned linters and `flake.lock` weekly. Actions and linter bumps merge themselves once lint passes; Nix bumps get the VM test started and are merged by a person. A weekly upstream check opens issues for Colloid and Ventoy (#31). Since 36 all three merge themselves into `develop`. Since 43 the Nix bumps stay within a release branch; moving to the next release is by hand.
 
 **Why:** as little hand-work as possible, with a person's review where a bump changes what the machine runs. Colloid could go to Dependabot only as git submodules, which track branch heads rather than release tags and change how first boot fetches the repo.
 
@@ -262,3 +262,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** `vm/test-vm.sh` installs, checks the base system, runs the real first boot, applies again expecting `changed=0`, reboots, logs in and re-applies. Beyond that it checks a result only where a change once succeeded without landing, with the decision each check comes from (`check_past_bugs` and the desktop login). `vm/checks/config.sh`, the fake-snapshot pruning test, the firewall, zswap, mirror and man-page checks, and the `--baked` and `--no-firstboot` options and the `live` and `ssh` commands are gone ([#73](https://github.com/cqkh42/llangvilla/issues/73)).
 
 **Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM; it is proved when it is used.
+
+## 43. Nix stays, pinned to a release
+
+**Decision:** Nix and home-manager stay for the user layer (3), and will take the rest of the dotfiles too (#15). nixpkgs and home-manager follow the current NixOS release branch (`nixos-26.11`, `release-26.11`) instead of unstable and master, and plasma-manager is pinned to a commit in `flake.nix`; moving to the next release is a deliberate edit each May and November. home-manager's own `autoExpire` service replaces the `housekeeping` role's Nix cleanup unit, and the `nix-users` group tasks are gone ([#76](https://github.com/cqkh42/llangvilla/issues/76)).
+
+**Why:** what Nix is kept for is an immutable, reproducible home, and dropping it for plain files copied by Ansible would lose read-only dotfiles, pinned tool versions and generation rollback. Tracking unstable undercut the reproducibility: every weekly lock bump could change module options and tool versions, and was the main risk in each release. A release branch only takes fixes. Cleanup from inside home-manager is a few lines of Nix in place of a templated system unit, and Arch's Nix already lets every local user use the daemon, so the group was never needed.

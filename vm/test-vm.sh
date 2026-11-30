@@ -467,11 +467,13 @@ do_config() {
 
   step "Checking the housekeeping timers and services"
   local timer timers=""
-  for timer in paccache btrfs-scrub@- llangvilla-nix-cleanup llangvilla-firmware-check \
+  for timer in paccache btrfs-scrub@- llangvilla-firmware-check \
                llangvilla-disk-check llangvilla-apply-reminder; do timers+="$timer.timer "; done
   vm_sudo systemctl is-enabled --quiet "$timers" || die "A housekeeping timer is not enabled (one of: $timers)."
-  ssh_limit=900 vm_sudo systemctl start llangvilla-nix-cleanup.service \
-    || { vm_sudo journalctl -u llangvilla-nix-cleanup.service -b --no-pager -o cat >&2 || true; die "The Nix cleanup failed (journal above)."; }
+  # home-manager's own cleanup (home.nix): a user unit, collecting the store through
+  # the daemon as the user. --wait: its service isn't a oneshot.
+  ssh_limit=900 ssh "${S[@]}" "$vm_user@127.0.0.1" systemctl --user start --wait home-manager-auto-expire.service \
+    || { ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl --user -u home-manager-auto-expire.service -b --no-pager -o cat >&2 || true; die "The Nix cleanup failed (journal above)."; }
   ok "Nix cleanup ran"
   # The VM has no updatable firmware, so the check must say so (it never fails its unit).
   ssh_limit=600 vm_sudo systemctl start llangvilla-firmware-check.service || die "The firmware check service failed."

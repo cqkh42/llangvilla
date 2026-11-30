@@ -1,6 +1,6 @@
 ---
-# Keeps a long-lived Arch box tidy and watched: the package cache, the Nix store, a
-# monthly btrfs scrub, and checks that leave a notice in the login message (shown at
+# Keeps a long-lived Arch box tidy and watched: the package cache, a monthly btrfs
+# scrub, and checks that leave a notice in the login message (shown at
 # desktop login too, config/home/modules/notices.nix): firmware updates, disk health,
 # an overdue apply. Timers only; nothing here runs during the apply, so it is safe at
 # first boot. fstrim and systemd-boot updates are enabled by the installer.
@@ -24,15 +24,6 @@
     enabled: true
     state: started
   when: (ansible_facts.mounts | selectattr('mount', 'equalto', '/') | map(attribute='fstype') | first) == 'btrfs'
-
-# ---- the Nix store and the user's home-manager generations
-- name: Install the Nix cleanup service
-  ansible.builtin.template:
-    src: llangvilla-nix-cleanup.service.j2
-    dest: /etc/systemd/system/llangvilla-nix-cleanup.service
-    owner: root
-    group: root
-    mode: "0644"
 
 # ---- the checks: a script each, run by a oneshot service on a timer
 - name: Create the directory for llangvilla's scripts
@@ -94,7 +85,7 @@
 
       [Install]
       WantedBy=timers.target
-  loop: "{{ housekeeping_timers }}"
+  loop: "{{ housekeeping_checks }}"
   loop_control:
     label: "llangvilla-{{ item.name }}.timer"
 
@@ -104,6 +95,6 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: "{{ housekeeping_timers }}"
+  loop: "{{ housekeeping_checks }}"
   loop_control:
     label: "llangvilla-{{ item.name }}.timer"
