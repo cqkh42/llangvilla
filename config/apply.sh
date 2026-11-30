@@ -200,11 +200,9 @@ export ANSIBLE_CONFIG="$here/ansible/ansible.cfg"
 cd "$here/ansible"
 ansible-playbook site.yml "${playbook_args[@]}"
 
-# A successful run with an upgrade: the Arch news and the daily reminder (housekeeping
-# role) count from here.
+# A successful run with an upgrade: the next run's Arch news count from here.
 if (( upgrade )); then
   mkdir -p "${upgrade_stamp%/*}"
   touch "$upgrade_stamp"
-  rm -f /etc/motd.d/llangvilla-apply
 fi
 say "Done."

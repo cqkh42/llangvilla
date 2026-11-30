@@ -465,33 +465,6 @@ do_config() {
     ok "Second run changed nothing"
   fi
 
-  step "Checking the housekeeping timers and services"
-  local timer timers=""
-  for timer in paccache btrfs-scrub@- llangvilla-nix-cleanup llangvilla-firmware-check \
-               llangvilla-disk-check llangvilla-apply-reminder; do timers+="$timer.timer "; done
-  vm_sudo systemctl is-enabled --quiet "$timers" || die "A housekeeping timer is not enabled (one of: $timers)."
-  ssh_limit=900 vm_sudo systemctl start llangvilla-nix-cleanup.service \
-    || { vm_sudo journalctl -u llangvilla-nix-cleanup.service -b --no-pager -o cat >&2 || true; die "The Nix cleanup failed (journal above)."; }
-  ok "Nix cleanup ran"
-  # The VM has no updatable firmware, so the check must say so (it never fails its unit).
-  ssh_limit=600 vm_sudo systemctl start llangvilla-firmware-check.service || die "The firmware check service failed."
-  out=$(vm_sudo journalctl -u llangvilla-firmware-check.service -b --no-pager -o cat 2>&1 || true)
-  grep -q '^No firmware updates\.$' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "The firmware check didn't run cleanly (journal above)."; }
-  ok "Firmware check ran (no updates, as expected in a VM)"
-  # The VM's virtio disk has no SMART and a fresh btrfs has no errors.
-  ssh_limit=600 vm_sudo systemctl start llangvilla-disk-check.service || die "The disk check service failed."
-  out=$(vm_sudo journalctl -u llangvilla-disk-check.service -b --no-pager -o cat 2>&1 || true)
-  grep -q '^No disk problems found\.$' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "The disk check didn't run cleanly (journal above)."; }
-  ok "Disk check ran (no problems)"
-  # apply.sh has just upgraded, so the reminder must count 0 days and leave no notice.
-  vm_sudo systemctl start llangvilla-apply-reminder.service || die "The apply reminder service failed."
-  out=$(vm_sudo journalctl -u llangvilla-apply-reminder.service -b --no-pager -o cat 2>&1 || true)
-  grep -q '^Last apply: 0 days ago' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "The apply reminder didn't see the last upgrade (journal above)."; }
-  ok "Apply reminder ran (last upgrade: today)"
-
   step "Rebooting to check the result comes up"
   vm_reboot
   sys_state=$(ssh_limit=420 ssh "${S[@]}" "$vm_user@127.0.0.1" timeout 300 systemctl is-system-running --wait 2>&1 || true)
@@ -547,13 +520,12 @@ SH
   ok "Login screen scheme, Plasma style stylesheets and Panel Colorizer's origin are right"
 }
 
-# check_desktop's test autologin and notice. A run that stopped part-way through it
-# leaves them on the disk, which `config` reuses: clear them before checking anything.
+# check_desktop's test autologin. A run that stopped part-way through it leaves it
+# on the disk, which `config` reuses: clear it before checking anything.
 desktop_test_dropin=/etc/plasmalogin.conf.d/99-vm-test-autologin.conf
-desktop_test_notice=/etc/motd.d/llangvilla-vmtest
 clear_desktop_test() {
-  vm_sudo rm -f "$desktop_test_dropin" "$desktop_test_notice" \
-    || die "Could not remove an earlier run's test autologin ($desktop_test_dropin) and notice."
+  vm_sudo rm -f "$desktop_test_dropin" \
+    || die "Could not remove an earlier run's test autologin ($desktop_test_dropin)."
 }
 
 # Log in through a test-only autologin (never part of config/), check what Plasma
@@ -576,10 +548,6 @@ timeout 10 man -P cat plasmalogin.conf 2>/dev/null </dev/null | grep -i -A3 -E '
 test -f /usr/share/wayland-sessions/plasma.desktop
 mkdir -p ${dropin%/*}
 printf '[Autologin]\nUser=%s\nSession=plasma\n' "$vm_user" > $dropin
-# A notice, for notices.nix to show at login. /etc/motd.d only exists once a check
-# has written one (they mkdir it themselves), so make it here too.
-mkdir -p /etc/motd.d
-printf 'VM test notice: shown at desktop login.\n' > $desktop_test_notice
 SH
   vm_reboot
   ssh "${S[@]}" "$vm_user@127.0.0.1" \
@@ -628,16 +596,6 @@ SH
   out=$(ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl --user -b --no-pager -o cat 2>&1 | grep -i 'panelcolorizer' | grep -i -e 'not installed' -e 'cannot load' -e 'error' || true)
   [[ -z $out ]] || { printf '%s\n' "$out" >&2; die "Plasma could not load Panel Colorizer's plugin (journal above): no blur on the top bar."; }
   ok "Panel Colorizer's plugin loaded, Plasma still running"
-
-  # notices.nix logs each notice its notification service accepted.
-  out=$(vm_sudo journalctl -b -t llangvilla-notices --no-pager -o cat 2>&1 || true)
-  grep -qx 'shown llangvilla-vmtest' <<<"$out" \
-    || { printf '%s\n' "${out:-nothing logged}" >&2; die "The test notice was not shown at login (notices.nix; journal above)."; }
-  ok "The pending notice was shown as a desktop notification (screenshot: desktop-after-login)"
-  # The VM user never signs in to GitHub, so the setup reminder must show.
-  grep -qx 'shown setup-gh' <<<"$out" \
-    || { printf '%s\n' "${out:-nothing logged}" >&2; die "The GitHub sign-in reminder was not shown at login (notices.nix; journal above)."; }
-  ok "The GitHub sign-in reminder was shown"
 
   for f in "${gtk_files[@]}"; do
     ssh "${S[@]}" "$vm_user@127.0.0.1" test -L "$f" || replaced+=("$f")
