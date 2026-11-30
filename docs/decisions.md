@@ -34,6 +34,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 5. Every apply upgrades the whole system, and only reports what needs a restart
 
+*Amended by 46:* only a kernel upgrade is reported.
+
 **Decision:** `apply.sh` runs `pacman -Syu` first, every time. Afterwards it reports a needed reboot (kernel upgraded), re-login (a session on replaced libraries) or service restarts. It never reboots or restarts anything itself (#17).
 
 **Why:** on Arch, installing against a stale package database is a partial upgrade. Rebooting or restarting unasked would break first boot, which runs before the login screen.
@@ -276,3 +278,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the housekeeping checks (firmware, disk health, the apply reminder), their `/etc/motd.d` notices and `notices.nix`, which showed them and the GitHub sign-in reminder at desktop login, are gone. Plasma warns instead: `plasma-disks` (already in the base) when SMART says a disk is failing, and Discover's tray icon when fwupd finds firmware updates. Discover is installed without `packagekit-qt6`, so it can't see Arch packages and `apply.sh` stays the only upgrade path (4). Home-manager's own `autoExpire` user timer replaces the Nix cleanup unit, with the same 30 days. Applying and `gh auth login` are routine tasks in `docs/maintenance.md`, not nudges. The installer's first-boot failure notice on the console and over SSH stays ([#80](https://github.com/cqkh42/llangvilla/issues/80)). Replaces 24.
 
 **Why:** about 250 lines of scripts, generated units, a login script and VM checks for five messages, two of which stock Plasma components already give. The apply reminder nagged about a habit, and the sign-in reminder about a one-off that a failed push reports anyway; keeping either alone would keep the whole notice path. Lost: alerts for btrfs error counters and scrub results, which no stock component shows; the scrub still runs monthly and logs its result, and the real answer to a dying disk is backups (#20).
+
+## 46. `apply.sh` keeps its core: lock, log, pull, snapshot, upgrade, apply
+
+**Decision:** `apply.sh` no longer reports re-logins or services on replaced libraries, only a kernel upgrade ("reboot when convenient"). It no longer fetches the Arch news or keeps `/var/lib/llangvilla/last-upgrade`: reading the news is a step in `docs/maintenance.md`. `--no-upgrade` is gone, so every run snapshots and upgrades, and ansible is installed by the same `pacman -Syu`. The lock, the log, the stale pacman lock removal and the snapshot stay ([#77](https://github.com/cqkh42/llangvilla/issues/77)). Amends 5.
+
+**Why:** after a weekly upgrade on a desktop the answer is nearly always "reboot when convenient", so the scan of every process for replaced libraries told you little; a missing kernel module directory is the one case that bites. The news pause was 20 seconds just before `--noconfirm`, easy to miss, and needed an embedded Python program and a stamp file. Skipping the upgrade is the partial upgrade that 5 rules out, and its only other use, the VM test, stopped needing it in 42. The stale-lock removal stays because first boot is unattended and retries every boot: a lock left by a power cut would fail it forever.
