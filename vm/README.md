@@ -57,7 +57,7 @@ vm/test-vm.sh [COMMAND] [OPTIONS]
 
 ### Test stick (`install`)
 
-The test `autoinstall.env` is the template with these overrides:
+The test `autoinstall.env` is the template, filled in, with these overrides of `install.sh`'s fixed values:
 
 - `TARGET_DISK=auto` and `CONFIRM_SECONDS=0`;
 - `ON_FAILURE=poweroff`, so a failure ends the VM instead of waiting at a shell;

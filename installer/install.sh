@@ -7,14 +7,14 @@
 #                                 e.g. on the build computer before booting the stick.
 #
 # Config, all on the stick in arch-autoinstall/:
-#   autoinstall.env   settings and secrets (template: autoinstall.env.example)
+#   autoinstall.env   the secrets: Wi-Fi and password hash (template: autoinstall.env.example)
 #   packages.txt      package list (copied from the repo by build-usb.sh)
 #   install.sh        optional: if present, it replaces this baked-in copy (vm/test-vm.sh
 #                     uses this so installer changes can be tested without an ISO rebuild)
 #
 # The installer builds a clean base system. Personalisation is the config's job
-# (config/README.md); the only link is the first-boot hook (CONFIG_* settings),
-# which clones the repo and runs its entrypoint.
+# (config/README.md); the only link is the first-boot hook, which clones the repo
+# and runs config/apply.sh.
 #
 # No `set -e` on purpose: every step that matters is checked, and a failure drops
 # to a root shell (or powers off with ON_FAILURE=poweroff) instead of vanishing.
@@ -30,7 +30,23 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 
 CFG=""                        # set once the stick is found
 CHECK_ONLY=0
-ON_FAILURE=shell
+
+# ---------------------------------------------------------------- the machine
+# One machine, so its facts are fixed here (docs/decisions.md, 43). The stick's
+# autoinstall.env is sourced after this block, so it can override any of them;
+# vm/test-vm.sh overrides TARGET_DISK, CONFIRM_SECONDS, ON_FAILURE and CONFIG_REPO_URL.
+HOST_NAME=optiplex
+TIMEZONE=Europe/London
+LOCALE=en_GB.UTF-8
+KEYMAP=uk                     # console
+X11_KEYMAP=gb                 # login screen and Plasma
+USER_NAME=jack
+REAL_NAME='Jack Cooper-McEwan'
+CONFIG_REPO_URL=https://github.com/cqkh42/llangvilla.git   # '' = no first-boot hook
+TARGET_DISK=auto              # largest internal non-USB disk >= 40 GB, or a /dev/... path
+CONFIRM_SECONDS=30            # countdown before erasing a BLANK disk
+ON_FAILURE=shell              # or poweroff: save the logs to the stick and power off
+WIFI_SSID='' WIFI_PSK='' PASSWORD_HASH=''
 
 # ---------------------------------------------------------------- output and failure handling
 say()  { printf '\n\033[1;36m[autoinstall]\033[0m %s\n' "$*"; }
@@ -63,74 +79,29 @@ die() {
 }
 
 # ---------------------------------------------------------------- config
+# Read autoinstall.env, print every problem with it, return 1 if any.
 load_env() {
+  local errs=()
   # shellcheck source=/dev/null
   source "$1" || die "Could not read $1."
-  : "${WIFI_SSID:=}" "${WIFI_PSK:=}" "${WIFI_HIDDEN:=0}"
-  : "${TARGET_DISK:=auto}" "${CONFIRM_SECONDS:=30}" "${NONBLANK_DISK:=ask}"
-  : "${HOST_NAME:=archlinux}" "${TIMEZONE:=UTC}" "${LOCALE:=en_US.UTF-8}" "${KEYMAP:=us}" "${X11_KEYMAP:=}"
-  : "${EXTRA_PACKAGES:=}"
-  : "${USER_NAME:=}" "${REAL_NAME:=}" "${PASSWORD_HASH:=}" "${LOCK_ROOT:=1}"
-  : "${CONFIG_REPO_URL:=}" "${CONFIG_REPO_BRANCH:=}" "${CONFIG_ENTRYPOINT:=config/apply.sh}"
-  : "${FIRSTBOOT_REBOOT_AFTER:=1}"
-  : "${ON_FAILURE:=shell}"
-}
-
-# Collect every problem with the loaded settings, print them all, return 1 if any.
-check_config() {
-  local env_file=$1 errs=() v line
-  # Any placeholder left on a non-comment line
-  while IFS= read -r line; do
-    errs+=("placeholder not filled in: ${line}")
-  done < <(grep -nE '^[^#]*__[A-Z_]+__' "$env_file")
-
-  for v in WIFI_HIDDEN LOCK_ROOT FIRSTBOOT_REBOOT_AFTER; do
-    [[ ${!v} == 0 || ${!v} == 1 ]] || errs+=("$v must be 0 or 1 (is '${!v}')")
-  done
-  [[ $CONFIRM_SECONDS =~ ^[0-9]+$ ]] || errs+=("CONFIRM_SECONDS must be a number of seconds")
-  [[ $NONBLANK_DISK == ask || $NONBLANK_DISK == wipe ]] || errs+=("NONBLANK_DISK must be ask or wipe")
-  [[ $ON_FAILURE == shell || $ON_FAILURE == poweroff ]] || errs+=("ON_FAILURE must be shell or poweroff")
-  [[ $TARGET_DISK == auto || $TARGET_DISK == /dev/* ]] || errs+=("TARGET_DISK must be auto or a /dev/... path")
-
-  [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || errs+=("USER_NAME '$USER_NAME' is not a valid login name")
-  [[ $REAL_NAME != *[:$'\n']* ]] || errs+=("REAL_NAME must not contain ':' or a newline")
+  if grep -qE '^[^#]*__[A-Z_]+__' "$1"; then errs+=("a __PLACEHOLDER__ is not filled in"); fi
   [[ $PASSWORD_HASH =~ ^\$(6|5|y|gy|2[aby])\$ ]] \
     || errs+=("PASSWORD_HASH must be a crypt hash (e.g. from 'openssl passwd -6'), not a plain password")
-  [[ $HOST_NAME =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,62})$ ]] || errs+=("HOST_NAME '$HOST_NAME' is not a valid hostname")
-  [[ $LOCALE =~ ^[A-Za-z0-9_.@-]+$ ]] || errs+=("LOCALE '$LOCALE' looks wrong (e.g. en_GB.UTF-8)")
-  [[ $TIMEZONE =~ ^[A-Za-z0-9_+/-]+$ && $TIMEZONE != *..* ]] || errs+=("TIMEZONE '$TIMEZONE' looks wrong")
-  if [[ -d /usr/share/zoneinfo && ! -f /usr/share/zoneinfo/$TIMEZONE ]]; then
-    errs+=("TIMEZONE '$TIMEZONE' is not a known zone")
-  fi
-  if [[ -f /usr/share/i18n/SUPPORTED ]] && ! grep -q "^${LOCALE} " /usr/share/i18n/SUPPORTED; then
-    errs+=("LOCALE '$LOCALE' is not a supported locale")
-  fi
-
   if [[ -n $WIFI_SSID ]]; then
     (( ${#WIFI_PSK} >= 8 && ${#WIFI_PSK} <= 63 )) || [[ $WIFI_PSK =~ ^[0-9A-Fa-f]{64}$ ]] \
       || errs+=("WIFI_PSK must be 8-63 characters (or 64 hex digits)")
-  elif [[ -n $WIFI_PSK ]]; then
-    errs+=("WIFI_PSK is set but WIFI_SSID is empty")
   fi
-  [[ $CONFIG_REPO_URL$CONFIG_REPO_BRANCH$CONFIG_ENTRYPOINT != *[[:space:]]* ]] \
-    || errs+=("CONFIG_REPO_URL, CONFIG_REPO_BRANCH and CONFIG_ENTRYPOINT must not contain spaces")
-  [[ $CONFIG_ENTRYPOINT != /* && $CONFIG_ENTRYPOINT != *..* && -n $CONFIG_ENTRYPOINT ]] \
-    || errs+=("CONFIG_ENTRYPOINT must be a path inside the repo (e.g. config/apply.sh)")
-
-  if (( ${#errs[@]} )); then
-    printf '\033[1;31m[autoinstall] %s has problems:\033[0m\n' "$env_file" >&2
-    printf '  - %s\n' "${errs[@]}" >&2
-    return 1
-  fi
-  return 0
+  (( ${#errs[@]} == 0 )) && return 0
+  printf '\033[1;31m[autoinstall] %s has problems:\033[0m\n' "$1" >&2
+  printf '  - %s\n' "${errs[@]}" >&2
+  return 1
 }
 
 if [[ ${1:-} == --check ]]; then
   CHECK_ONLY=1
   [[ -n ${2:-} && -f ${2:-} ]] || die "Usage: install.sh --check /path/to/autoinstall.env"
-  load_env "$2"
-  check_config "$2" || exit 1
-  echo "OK: $2 looks valid (host '$HOST_NAME', user '$USER_NAME', disk $TARGET_DISK)."
+  load_env "$2" || exit 1
+  echo "OK: $2 looks valid."
   exit 0
 fi
 
@@ -174,8 +145,7 @@ fi
 USB_DISK=/dev/$(lsblk -dno PKNAME "$USB_PART")
 say "Found config on $USB_PART (disk $USB_DISK)."
 
-load_env "$CFG/autoinstall.env"
-check_config "$CFG/autoinstall.env" || die "Fix autoinstall.env on the stick (nothing has been erased)."
+load_env "$CFG/autoinstall.env" || die "Fix autoinstall.env on the stick (nothing has been erased)."
 [[ -f $CFG/packages.txt ]] || die "$CFG_SUBDIR/packages.txt is missing. Re-run build-usb.sh to copy it."
 
 # ---------------------------------------------------------------- 2. get online
@@ -196,11 +166,7 @@ if ! wait_online 8; then
   sleep 3
   iwctl station "$iface" scan 2>/dev/null || true
   sleep 5
-  if [[ $WIFI_HIDDEN == 1 ]]; then
-    iwctl --passphrase "$WIFI_PSK" station "$iface" connect-hidden "$WIFI_SSID" || true
-  else
-    iwctl --passphrase "$WIFI_PSK" station "$iface" connect "$WIFI_SSID" || true
-  fi
+  iwctl --passphrase "$WIFI_PSK" station "$iface" connect "$WIFI_SSID" || true
   wait_online 20 || die "No internet over Wi-Fi. Check the SSID and password in autoinstall.env."
 fi
 say "Online."
@@ -241,8 +207,6 @@ if grep -q AuthenticAMD /proc/cpuinfo; then UCODE=amd-ucode; fi
 [[ -n $UCODE ]] && PKGS+=("$UCODE")
 PKGS+=(btrfs-progs)
 [[ -n $CONFIG_REPO_URL ]] && PKGS+=(git)
-read -ra extra <<<"$EXTRA_PACKAGES"
-PKGS+=("${extra[@]}")
 mapfile -t listed < <(sed -e 's/#.*//' "$CFG/packages.txt" | tr -s '[:space:]' '\n' | grep -v '^$')
 PKGS+=("${listed[@]}")
 mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | awk 'NF && !seen[$0]++')
@@ -253,7 +217,7 @@ say "Checking that all ${#PKGS[@]} packages exist in the repositories..."
 mkdir -p "$WORK/pacdb/local"
 ln -sfn /var/lib/pacman/sync "$WORK/pacdb/sync"
 if ! pacman -Sp --noconfirm --dbpath "$WORK/pacdb" --print-format '%n' "${PKGS[@]}" >/dev/null; then
-  die "Some packages in packages.txt / EXTRA_PACKAGES do not exist (see the error above). Nothing has been erased."
+  die "Some packages in packages.txt do not exist (see the error above). Nothing has been erased."
 fi
 
 # ---------------------------------------------------------------- 5. choose and confirm the target disk
@@ -280,7 +244,7 @@ say "PLAN: host '$HOST_NAME', user '$USER_NAME', btrfs root, kernels: ${kernels[
 say "TARGET DISK: $TARGET"
 lsblk -o NAME,SIZE,MODEL,SERIAL,TRAN,FSTYPE,LABEL "$TARGET"
 
-if ! disk_is_blank "$TARGET" && [[ $NONBLANK_DISK == ask ]]; then
+if ! disk_is_blank "$TARGET"; then
   # Never wipe a disk that holds data on a timer: a stick left in a working machine
   # must not reinstall it. Someone has to be at the keyboard.
   printf '\n\033[1;33m!!! %s ALREADY HOLDS PARTITIONS OR A FILESYSTEM (see above) !!!\033[0m\n' "$TARGET"
@@ -373,16 +337,14 @@ grep -q "^${LOCALE} " "$T/etc/locale.gen" || die "LOCALE '$LOCALE' is not in /et
 in_target locale-gen >/dev/null || die "locale-gen failed."
 echo "LANG=$LOCALE" > "$T/etc/locale.conf"
 echo "KEYMAP=$KEYMAP" > "$T/etc/vconsole.conf"
-if [[ -n $X11_KEYMAP ]]; then
-  mkdir -p "$T/etc/X11/xorg.conf.d"
-  cat > "$T/etc/X11/xorg.conf.d/00-keyboard.conf" <<EOF
+mkdir -p "$T/etc/X11/xorg.conf.d"
+cat > "$T/etc/X11/xorg.conf.d/00-keyboard.conf" <<EOF
 Section "InputClass"
     Identifier "system-keyboard"
     MatchIsKeyboard "on"
     Option "XkbLayout" "$X11_KEYMAP"
 EndSection
 EOF
-fi
 echo "$HOST_NAME" > "$T/etc/hostname"
 cat > "$T/etc/hosts" <<EOF
 127.0.0.1   localhost
@@ -403,7 +365,7 @@ printf '%s:%s\n' "$USER_NAME" "$PASSWORD_HASH" | in_target chpasswd -e || die "S
 echo '%wheel ALL=(ALL:ALL) ALL' > "$T/etc/sudoers.d/10-wheel"
 chmod 440 "$T/etc/sudoers.d/10-wheel"
 in_target visudo -cf /etc/sudoers.d/10-wheel >/dev/null || die "The sudoers drop-in is invalid."
-if [[ $LOCK_ROOT == 1 ]]; then in_target passwd -l root >/dev/null || die "Locking root failed."; fi
+in_target passwd -l root >/dev/null || die "Locking root failed."
 
 # Wi-Fi profile for the installed system (NetworkManager keyfile, root-only)
 if [[ -n $WIFI_SSID ]]; then
@@ -414,7 +376,6 @@ if [[ -n $WIFI_SSID ]]; then
       printf '[connection]\nid=%s\nuuid=%s\ntype=wifi\nautoconnect=true\n\n' \
         "${WIFI_SSID//\\/\\\\}" "$(cat /proc/sys/kernel/random/uuid)"
       printf '[wifi]\nmode=infrastructure\nssid=%s\n' "${WIFI_SSID//\\/\\\\}"
-      [[ $WIFI_HIDDEN == 1 ]] && printf 'hidden=true\n'
       printf '\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n' "${WIFI_PSK//\\/\\\\}"
       printf '\n[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n'
     } > "$nm_dir/autoinstall-wifi.nmconnection" )
@@ -422,16 +383,15 @@ if [[ -n $WIFI_SSID ]]; then
 fi
 
 # First-boot hook: hand over to the config (part 2). The installer knows only how
-# to fetch the repo and which script to run; what that script does is the repo's
-# business. The checkout stays at /opt/llangvilla for later re-runs.
+# to fetch the repo and that config/apply.sh is the script to run; what it does is
+# the repo's business. The checkout stays at /opt/llangvilla for later re-runs.
 if [[ -n $CONFIG_REPO_URL ]]; then
   install -d "$T/usr/local/lib/llangvilla"
   {
     echo '#!/bin/bash'
     echo '# Written by installer/install.sh. Run once by llangvilla-firstboot.service.'
     echo 'set -euo pipefail'
-    printf 'url=%q branch=%q entry=%q dir=/opt/llangvilla\n' \
-      "$CONFIG_REPO_URL" "$CONFIG_REPO_BRANCH" "$CONFIG_ENTRYPOINT"
+    printf 'url=%q dir=/opt/llangvilla\n' "$CONFIG_REPO_URL"
     # The script itself. ShellCheck can't see inside a heredoc; the VM test runs it.
     cat <<'FIRSTBOOT'
 # On failure, say so where you will see it: the text console (/etc/issue.d) and
@@ -455,13 +415,13 @@ trap on_exit EXIT
 if [[ ! -d $dir/.git ]]; then
   for attempt in $(seq 1 30); do
     rm -rf "$dir"
-    git clone ${branch:+--branch "$branch"} "$url" "$dir" && break
+    git clone "$url" "$dir" && break
     (( attempt < 30 )) || { echo "Could not clone $url." >&2; exit 1; }
     echo "Clone failed (attempt $attempt of 30), retrying in 10 s..." >&2
     sleep 10
   done
 fi
-bash "$dir/$entry"
+bash "$dir/config/apply.sh"
 FIRSTBOOT
   } > "$T/usr/local/lib/llangvilla/firstboot.sh"
   chmod 755 "$T/usr/local/lib/llangvilla/firstboot.sh"
@@ -471,9 +431,7 @@ FIRSTBOOT
   # named as well as the display-manager alias, so the order holds either way.
   # No time limit: killing the run mid `pacman -Syu` could break the system. While it
   # runs, SSH and the text consoles (Ctrl+Alt+F2) work.
-  unit_reboot=""
-  # Reboot once after a SUCCESSFUL run. The done-marker is written first, so this can never loop.
-  [[ $FIRSTBOOT_REBOOT_AFTER == 1 ]] && unit_reboot="ExecStartPost=/usr/bin/systemctl reboot --no-block"
+  # After a SUCCESSFUL run it reboots once. The done-marker is written first, so this can never loop.
   cat > "$T/etc/systemd/system/llangvilla-firstboot.service" <<EOF
 [Unit]
 Description=First-boot hand-over to the config repo
@@ -488,7 +446,7 @@ Environment=HOME=/root
 ExecStart=/usr/local/lib/llangvilla/firstboot.sh
 ExecStartPost=/usr/bin/mkdir -p /var/lib/llangvilla
 ExecStartPost=/usr/bin/touch /var/lib/llangvilla/firstboot.done
-$unit_reboot
+ExecStartPost=/usr/bin/systemctl reboot --no-block
 TimeoutStartSec=infinity
 StandardOutput=journal+console
 StandardError=journal+console

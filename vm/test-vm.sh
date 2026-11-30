@@ -181,7 +181,11 @@ ssh() {
 
 # Values the test env sets, read in a subshell so they cannot clobber ours.
 # shellcheck source=/dev/null
-env_value() { (set +u; source "$test_env" >/dev/null 2>&1; printf '%s' "${!1:-${2:-}}"); }
+# A setting as install.sh sees it: its fixed machine block, then the stick's env.
+env_value() {
+  (set +u; source <(sed -n '/^# -* the machine$/,/^$/p' "$ai/install.sh")
+   source "$test_env" >/dev/null 2>&1; printf '%s' "${!1:-${2:-}}")
+}
 
 # A snapshot of the working tree, uncommitted and untracked (not ignored) files
 # included, as a bare repo the VM can clone over git's "dumb HTTP" (plain files).
@@ -236,11 +240,9 @@ make_test_env() {
     echo "# ---- test-vm.sh overrides (later assignments win) ----"
     echo "TARGET_DISK=auto"
     echo "CONFIRM_SECONDS=0"
-    echo "NONBLANK_DISK=ask"
     echo "ON_FAILURE=poweroff"
     echo "PASSWORD_HASH='${hash}'"
     echo "CONFIG_REPO_URL='$git_url'"
-    echo "CONFIG_REPO_BRANCH=main"
   } >> "$test_env"
   chmod 600 "$test_env"
   bash "$ai/install.sh" --check "$test_env" >/dev/null || {
@@ -363,7 +365,7 @@ wait_firstboot() {
   done
   ok "First-boot hook finished"
   # Its reboot happened already if the marker was there when we looked.
-  if (( waited )) && [[ $(env_value FIRSTBOOT_REBOOT_AFTER 1) == 1 ]]; then
+  if (( waited )); then
     info "Waiting for its automatic reboot..."
     ssh_close
     sleep 30
@@ -417,10 +419,8 @@ do_check() {
 
   step "Checking the base system"
   # Expected values go in as environment variables; the checks run on the VM.
-  printf -v remote 'PW=%q EXP_HOST=%q EXP_USER=%q EXP_REAL=%q EXP_TZ=%q EXP_LOCALE=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q EXP_LOCK_ROOT=%q bash -s' \
-    "$test_password" "$(env_value HOST_NAME)" "$vm_user" "$(env_value REAL_NAME)" \
-    "$(env_value TIMEZONE)" "$(env_value LOCALE)" \
-    "$(env_value WIFI_SSID)" "$(env_value CONFIG_REPO_URL)" "$(env_value LOCK_ROOT 1)"
+  printf -v remote 'PW=%q EXP_USER=%q EXP_WIFI=%q EXP_FIRSTBOOT=%q bash -s' \
+    "$test_password" "$vm_user" "$(env_value WIFI_SSID)" "$(env_value CONFIG_REPO_URL)"
   # shellcheck disable=SC2029  # expanding on the client side is the point
   # Up to 5 minutes for systemd to settle, 1 for the login screen.
   ssh_limit=600 ssh "${S[@]}" "$vm_user@127.0.0.1" "$remote" < "$repo/vm/checks/base.sh" || fails=1

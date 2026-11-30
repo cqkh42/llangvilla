@@ -20,7 +20,7 @@ The root `README.md` has the overview, the layout and the `make` targets; each p
 - `.github/` – CI (lint on every push; the VM test on PRs into `main`, weekly and on demand), Dependabot, the upstream check.
 - The to-do list is GitHub issues (no `TODO.md`).
 
-The only link between parts 1 and 2 is the first-boot hook: the installer clones the repo to `/opt/llangvilla` and runs `CONFIG_ENTRYPOINT` (`config/apply.sh`). Keep it that way: the installer must not know about Ansible, and the config must not assume installer settings.
+The only link between parts 1 and 2 is the first-boot hook: the installer clones the repo to `/opt/llangvilla` and runs `config/apply.sh`. Keep it that way: the installer must not know about Ansible, and the config must not assume installer settings.
 
 ## Working here
 

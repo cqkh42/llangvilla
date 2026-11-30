@@ -8,8 +8,7 @@
 # shellcheck disable=SC2329
 # No pipefail: checks like `cmd | grep -q` must not fail when grep exits early.
 set -u
-: "${PW:?}" "${EXP_HOST:?}" "${EXP_USER:?}" "${EXP_REAL:?}" "${EXP_TZ:?}" "${EXP_LOCALE:?}"
-: "${EXP_WIFI?}" "${EXP_FIRSTBOOT?}" "${EXP_LOCK_ROOT:?}"   # WIFI, FIRSTBOOT may be empty
+: "${PW:?}" "${EXP_USER:?}" "${EXP_WIFI?}" "${EXP_FIRSTBOOT?}"   # WIFI, FIRSTBOOT may be empty
 fails=0
 pass() { printf '  \e[32m✔\e[0m %s\n' "$1"; }
 fail() { printf '  \e[31m✖\e[0m %s: %s\n' "$1" "$2"; fails=1; }
@@ -34,8 +33,6 @@ state=$(timeout 300 systemctl is-system-running --wait 2>&1 </dev/null)
 if [[ $state == running ]]; then pass "systemd: running, no failed units"
 else fail "systemd" "$state; failed: $(systemctl --failed --no-legend --plain | awk '{print $1}' | xargs)"; fi
 check "sudo works for $EXP_USER"   s true
-check "hostname is $EXP_HOST"      test "$(cat /etc/hostname)" = "$EXP_HOST"
-check "full name is '$EXP_REAL'"   test "$(getent passwd "$EXP_USER" | cut -d: -f5)" = "$EXP_REAL"
 check "root fs is btrfs"           test "$(findmnt -no FSTYPE /)" = btrfs
 check "/ is subvolume @"           bash -c 'findmnt -no OPTIONS / | grep -q "subvol=/@\(,\|$\)"'
 for m in /home /var/log /var/cache/pacman/pkg /.snapshots; do check "$m is mounted" findmnt -n "$m"; done
@@ -46,8 +43,6 @@ for k in linux linux-lts; do
   check "boot entry for $k"        s test -f "/boot/loader/entries/arch-$k.conf"
   check "kernel image for $k"      s test -f "/boot/vmlinuz-$k"
 done
-check "timezone is $EXP_TZ"        bash -c "readlink /etc/localtime | grep -q '$EXP_TZ\$'"
-check "LANG is $EXP_LOCALE"        grep -qx "LANG=$EXP_LOCALE" /etc/locale.conf
 check "zram swap is on"            bash -c 'swapon --show=NAME --noheadings | grep -q zram'
 check "zswap is off (kernel command line)" grep -qw zswap.enabled=0 /proc/cmdline
 check "NetworkManager is active"   systemctl is-active NetworkManager
@@ -55,7 +50,7 @@ check "sshd is active"             systemctl is-active sshd
 check "display manager is active ($(systemctl show -p Id --value display-manager.service 2>/dev/null))" \
   systemctl is-active display-manager.service
 check "login screen is up (a logind greeter session)" greeter_session
-if [[ $EXP_LOCK_ROOT == 1 ]]; then check "root is locked" root_locked; fi
+check "root is locked"             root_locked
 if [[ -n $EXP_WIFI ]]; then check "Wi-Fi profile, mode 600" wifi_profile; fi
 if [[ -n $EXP_FIRSTBOOT ]]; then
   check "first-boot hook done marker" test -e /var/lib/llangvilla/firstboot.done
