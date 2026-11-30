@@ -77,7 +77,6 @@ config/
         ├── boot/                  kernel command line of every boot entry (zswap off)
         ├── firewall/              ufw: incoming blocked, outgoing allowed, SSH rate-limited
         ├── theme/                 Colloid dark, system-wide, pinned to exact commits
-        ├── plasma_widgets/        third-party Plasma widgets built from source (Panel Colorizer)
         ├── login_screen/          Plasma Login Manager: wallpaper, colours, icons, cursor, font
         ├── user_avatar/           user avatar, through AccountsService
         ├── nix/                   Nix from pacman, daemon socket, flakes
@@ -97,7 +96,6 @@ config/
 | `packages_remove` | `roles/packages/defaults/main.yml` | `[]` | Removed with pacman, with the dependencies only they needed ([Removing things](#removing-things)) |
 | `mirrors_countries`, `mirrors_latest` | `roles/mirrors/defaults/main.yml` | `host.mirrorCountries`, `10` | reflector's mirror choice: the 10 most recently synced HTTPS mirrors in those countries, sorted by speed, written to `/etc/pacman.d/mirrorlist` weekly |
 | `theme_colloid_*_version` | `roles/theme/defaults/main.yml` | pinned commits | The Colloid KDE, icon and GTK themes. Change a commit to upgrade that theme ([Themes](#themes)) |
-| `plasma_widgets_colorizer_version` | `roles/plasma_widgets/defaults/main.yml` | v8.2.0's commit | Panel Colorizer, built from source ([Themes](#themes)) |
 | `look` | `site.yml`, from `config/home/theme.json` | Colloid dark, Phinger light 24 px cursor, Inter 10, Seafront | The look, shared by the login screen (Ansible) and the desktop and GTK (`config/home`). Change it there, not in a role |
 | `login_screen_color_scheme`, `_icon_theme`, `_cursor_theme`, `_cursor_size`, `_font` | `roles/login_screen/defaults/main.yml` | from `look` | The login screen's look |
 | `user_avatar_src` | `roles/user_avatar/defaults/main.yml` | `assets/avatar.png` | The login user's picture, on the login screen and in Plasma |
@@ -162,7 +160,7 @@ Colloid's own Global Theme (look-and-feel package) is not installed: its default
 
 The Plasma style isn't copied as-is: `roles/theme/files/install-plasma-style.py` removes stale colour stylesheets from Colloid's SVGs, which otherwise keep the panel, dock and tray light whatever the colour scheme. It also leaves out Colloid's style icons (thin line icons that would win over the icon theme), so the tray draws Papirus's. It runs once per pinned commit, like the icon and GTK installers.
 
-The top bar's translucent, blurred look is [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer), a widget with a C++ plugin. The `plasma_widgets` role builds both from its pinned release into `/usr`, like Arch's AUR package, and builds again whenever `qt6-base`, `qt6-declarative`, `libplasma` or `layer-shell-qt` change version (their versions are in its stamp): upstream warns a stale plugin can crash Plasma after an upgrade, and `apply.sh` upgrades first. Its settings are in `plasma.nix` (`colorizer`); the widget is hidden on the bar, so change them there, not in the widget's own settings window, which the next apply resets. If Plasma crashes at login after an upgrade, `sudo rm -rf /usr/lib/qt6/qml/org/kde/plasma/panelcolorizer` brings it back without the blur, and the next apply rebuilds it.
+The top bar uses Plasma's own translucent panel setting (`opacity` in `plasma.nix`), and KWin's blur effect blurs what's behind it.
 
 ## Snapshots
 

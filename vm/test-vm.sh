@@ -509,13 +509,9 @@ grep -qx -e "ColorScheme=$SCHEME" -e "ColorSchemeHash=$h" "$greeter/.config/kdeg
 while IFS= read -r -d '' f; do
   (( $(zcat -f "$f" | grep -c '\.ColorScheme-Background *{') > 1 )) && bad "stale stylesheet in $f"
 done < <(find "/usr/share/plasma/desktoptheme/$PLASMA" -name '*.svg*' -print0)
-# Decision 34: a widget listed in plasma-manager installs Nixpkgs' build, which Plasma
-# loads instead of Arch's.
-test ! -e "/home/$VM_USER/.nix-profile/share/plasma/plasmoids/luisbocanegra.panel.colorizer" \
-  || bad "Panel Colorizer is installed from Nix too"
 exit "$fails"
 SH
-  ok "Login screen scheme, Plasma style stylesheets and Panel Colorizer's origin are right"
+  ok "Login screen scheme and Plasma style stylesheets are right"
 }
 
 # check_desktop's test autologin. A run that stopped part-way through it leaves it
@@ -587,13 +583,6 @@ SH
   done
   ok "Panels and wallpaper applied at login (plasma-manager's desktop scripts)"
 
-  # Decision 34: Panel Colorizer's C++ plugin is built against the VM's Qt. If Plasma
-  # can't load it, or it crashed Plasma (upstream's warning), it shows here.
-  ssh "${S[@]}" "$vm_user@127.0.0.1" pgrep -u "$vm_user" -x plasmashell >/dev/null \
-    || die "Plasma is no longer running after login (crashed? Panel Colorizer's plugin is the newest suspect)."
-  out=$(ssh "${S[@]}" "$vm_user@127.0.0.1" journalctl --user -b --no-pager -o cat 2>&1 | grep -i 'panelcolorizer' | grep -i -e 'not installed' -e 'cannot load' -e 'error' || true)
-  [[ -z $out ]] || { printf '%s\n' "$out" >&2; die "Plasma could not load Panel Colorizer's plugin (journal above): no blur on the top bar."; }
-  ok "Panel Colorizer's plugin loaded, Plasma still running"
 
   for f in "${gtk_files[@]}"; do
     ssh "${S[@]}" "$vm_user@127.0.0.1" test -L "$f" || replaced+=("$f")
