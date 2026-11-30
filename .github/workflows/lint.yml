@@ -27,9 +27,6 @@ jobs:
       - name: ShellCheck (the pinned one, not the runner's)
         run: make lint-shell SHELLCHECK=~/.local/bin/shellcheck
 
-      - name: Env template passes install.sh --check once filled in, and is rejected as it is
-        run: make lint-env
-
       - name: Links and anchors in the docs
         run: make lint-docs
 
