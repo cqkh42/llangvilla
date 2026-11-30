@@ -16,7 +16,7 @@ FLAKE := path:$(CURDIR)/config/home
 lint: lint-shell lint-env lint-yaml lint-ansible lint-nix lint-docs
 
 lint-shell:
-	$(SHELLCHECK) installer/*.sh config/*.sh vm/*.sh vm/checks/*.sh .github/scripts/*.sh config/ansible/roles/*/files/*.sh
+	$(SHELLCHECK) installer/*.sh config/*.sh vm/*.sh vm/checks/*.sh .github/scripts/*.sh
 
 lint-env:
 	tmp=$$(mktemp) && trap 'rm -f "$$tmp"' EXIT; \
