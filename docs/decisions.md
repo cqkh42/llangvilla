@@ -26,6 +26,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 4. The base holds only what boots to a usable desktop
 
+*Amended by 43:* Discover is back, without PackageKit, for firmware updates.
+
 **Decision:** `installer/packages.txt` is Plasma, the login manager, drivers, audio, Bluetooth, networking, and `nano` as a rescue editor. Everything else, including build tools, man pages, reflector and the firewall's settings page, is in the config. Discover, `print-manager` and `plasma-vault` were dropped (#25).
 
 **Why:** the config applies to the running machine; the base only changes on a reinstall. Discover did almost nothing on Arch without PackageKit, and would be a second upgrade path with it.
@@ -73,6 +75,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Why:** cheap defence in depth: a new listening service has to be a decision. ufw is simple and backs Plasma's firewall settings page; firewalld's zones matter for laptops, not a desktop that doesn't move.
 
 ## 12. Weekly housekeeping
+
+*Amended by 43:* the firmware check is gone, and home-manager prunes its generations and the Nix store.
 
 **Decision:** weekly timers keep the last 3 versions of each package, delete home-manager generations older than 30 days and collect Nix garbage, and check for firmware updates. The firmware check only notifies, through the login message; installing stays manual (#30).
 
@@ -144,6 +148,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 24. Notices: in the login message and on the desktop
 
+*Replaced by 43.*
+
 **Decision:** checks that find something write `/etc/motd.d/llangvilla-*`; an autostart entry from home-manager shows each one as a notification at desktop login. New checks: disk health weekly (SMART, btrfs errors, the monthly scrub) and an apply reminder after 14 days. `apply.sh` prints the Arch news since the last upgrade before upgrading ([#41](https://github.com/cqkh42/llangvilla/issues/41), [#42](https://github.com/cqkh42/llangvilla/issues/42)).
 
 **Why:** the login message only shows over SSH and on the console, so on a desktop the firmware notice went unseen. With no backups yet (17), a failing disk needs saying early; and upgrades happen only when `apply.sh` is run, so it needs a nudge and the news that may need a manual step.
@@ -182,6 +188,8 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Why:** Colloid's app icons (Files, Firefox, Settings) are pictures on white tiles, and its Dark set reuses the light ones, so the dock stayed light under a dark theme; they are embedded PNGs, so they can't be recoloured. Brightness & Color carries Plasma's light/dark switch, which has nothing to switch between with one Global Theme for both, and Plasma 6.8 has no setting to hide just that row; brightness and Night Light stay in System Settings. Colloid's Plasma style draws the launcher's `start-here-kde` icon as an Apple logo.
 
 ## 30. Git identity and GitHub login; setup reminders at login
+
+*Amended by 43:* there is no reminder at login; signing in is a step in [maintenance: Reinstalling](maintenance.md#reinstalling).
 
 **Decision:** `git.nix` sets the name and GitHub's noreply address, and includes an untracked `~/.config/git/local` for anything private. `gh` comes from home-manager over HTTPS and is git's credential helper for github.com. Signing in (`gh auth login`) stays a one-time step by hand. `notices.nix` shows a reminder at each desktop login until it's done. Further one-time user steps go in the same place, as offline checks ([#61](https://github.com/cqkh42/llangvilla/pull/61)).
 
@@ -262,3 +270,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** `vm/test-vm.sh` installs, checks the base system, runs the real first boot, applies again expecting `changed=0`, reboots, logs in and re-applies. Beyond that it checks a result only where a change once succeeded without landing, with the decision each check comes from (`check_past_bugs` and the desktop login). `vm/checks/config.sh`, the fake-snapshot pruning test, the firewall, zswap, mirror and man-page checks, and the `--baked` and `--no-firstboot` options and the `live` and `ssh` commands are gone ([#73](https://github.com/cqkh42/llangvilla/issues/73)).
 
 **Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM; it is proved when it is used.
+
+## 43. No notices of our own: Plasma warns, the docs remind
+
+**Decision:** the housekeeping checks (firmware, disk health, the apply reminder), their `/etc/motd.d` notices and `notices.nix`, which showed them and the GitHub sign-in reminder at desktop login, are gone. Plasma warns instead: `plasma-disks` (already in the base) when SMART says a disk is failing, and Discover's tray icon when fwupd finds firmware updates. Discover is installed without `packagekit-qt6`, so it can't see Arch packages and `apply.sh` stays the only upgrade path (4). Home-manager's own `autoExpire` user timer replaces the Nix cleanup unit, with the same 30 days. Applying and `gh auth login` are routine tasks in `docs/maintenance.md`, not nudges. The installer's first-boot failure notice on the console and over SSH stays ([#80](https://github.com/cqkh42/llangvilla/issues/80)). Replaces 24.
+
+**Why:** about 250 lines of scripts, generated units, a login script and VM checks for five messages, two of which stock Plasma components already give. The apply reminder nagged about a habit, and the sign-in reminder about a one-off that a failed push reports anyway; keeping either alone would keep the whole notice path. Lost: alerts for btrfs error counters and scrub results, which no stock component shows; the scrub still runs monthly and logs its result, and the real answer to a dying disk is backups (#20).

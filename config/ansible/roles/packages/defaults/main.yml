@@ -12,6 +12,10 @@ packages_install:
   - vim
   - htop
   - btop
+  # firmware updates: Discover's tray notifier and installer, through fwupd. Without
+  # packagekit-qt6 it can't see Arch packages, so apply.sh stays the only upgrade path
+  - discover
+  - fwupd
   - man-db
   - man-pages
   # media codecs (GStreamer for KDE apps and Firefox's fallbacks, FFmpeg)
