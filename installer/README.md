@@ -88,7 +88,7 @@ nano installer/autoinstall.env
 installer/install.sh --check installer/autoinstall.env
 ```
 
-Git ignores `autoinstall.env`, so it can stay in your checkout for the next stick. You must set `WIFI_SSID`, `WIFI_PSK` (or `''` for both on a cabled machine) and `PASSWORD_HASH` (from `openssl passwd -6`). The [configuration reference](#configuration-reference) lists every setting. `--check` reports every problem at once; `build-usb.sh` and the installer run the same check.
+Git ignores `autoinstall.env`, so it can stay in your checkout for the next stick. You must set `WIFI_SSID`, `WIFI_PSK` (or `''` for both on a cabled machine) and `PASSWORD_HASH` (from `openssl passwd -6`). Everything else is fixed in `install.sh` ([configuration reference](#configuration-reference)). `--check` reports every problem at once; `build-usb.sh` and the installer run the same check.
 
 The file is sourced by bash: use single quotes, and avoid `'` in the Wi-Fi password.
 
@@ -117,7 +117,7 @@ The ISO is only a live system plus `install.sh`. Packages come from the mirrors 
 3. Open the one-time boot menu (`F12`) and choose the stick's **UEFI** entry.
 4. The installer prints its plan and the target disk.
 5. Confirm:
-   - **Blank disk:** a `CONFIRM_SECONDS` countdown runs; any key aborts.
+   - **Blank disk:** a 30-second countdown runs; any key aborts.
    - **Disk with data:** the installer waits for `YES`; anything else aborts without erasing.
 6. On `INSTALL COMPLETE` the machine powers off. Remove the stick.
 7. Power on. The first boot runs the [first-boot hook](#first-boot-hook) (a few minutes of console output) and reboots once. The second boot reaches the login screen (Plasma Login Manager).
@@ -128,80 +128,35 @@ What a good install looks like is what `vm/test-vm.sh check` checks ([vm: Base s
 
 ### `autoinstall.env`
 
-Your copy (`installer/autoinstall.env`, ignored by git) is copied onto the stick, in `arch-autoinstall/`. The template is `autoinstall.env.example`. "Template" is the value shipped in the template, and an unset variable falls back to its default. `0`/`1` settings accept only those values.
+Your copy (`installer/autoinstall.env`, ignored by git) is copied onto the stick, in `arch-autoinstall/`. It holds only the secrets:
 
-**Network**
+| Variable | Description |
+|---|---|
+| `WIFI_SSID` | Wi-Fi used by the installer when there is no cable, and configured on the system. `''` for cable only |
+| `WIFI_PSK` | WPA2 passphrase, 8–63 characters (or 64 hex digits). WPA3-only and hidden networks are not supported |
+| `PASSWORD_HASH` | Crypt hash from `openssl passwd -6` for the login user, never a plain password |
 
-| Variable | Template | Description |
-|---|---|---|
-| `WIFI_SSID` | placeholder | Wi-Fi used by the installer when there is no cable, and configured on the system. `''` for cable only |
-| `WIFI_PSK` | placeholder | WPA2 passphrase, 8–63 characters (or 64 hex digits). WPA3-only networks are not supported |
-| `WIFI_HIDDEN` | `0` | `1` for a hidden SSID |
-
-**Disk**
-
-| Variable | Template | Description |
-|---|---|---|
-| `TARGET_DISK` | `auto` | `auto` = largest internal non-USB disk of at least 40 GB, or a path such as `/dev/disk/by-id/nvme-…`. Pinning is safer |
-| `CONFIRM_SECONDS` | `30` | Countdown before erasing a blank disk. `0` = no wait |
-| `NONBLANK_DISK` | `ask` | `ask` = a disk with data needs `YES`. `wipe` = treat it like a blank disk (dangerous) |
-
-To find the OptiPlex's disk ID: boot the stick and press Enter at the `YES` prompt to abort, then run `ls -l /dev/disk/by-id/` at the root shell.
-
-**System**
-
-| Variable | Template | Description |
-|---|---|---|
-| `HOST_NAME` | `optiplex` | Hostname |
-| `TIMEZONE` | `Europe/London` | Zone under `/usr/share/zoneinfo` |
-| `LOCALE` | `en_GB.UTF-8` | Must be in `/etc/locale.gen` |
-| `KEYMAP` | `uk` | Console keymap |
-| `X11_KEYMAP` | `gb` | Keyboard layout for the login screen and Plasma |
-| `EXTRA_PACKAGES` | `''` | Added to `packages.txt` for this machine |
-
-**User**
-
-| Variable | Template | Description |
-|---|---|---|
-| `USER_NAME` | `jack` | Login name; member of `wheel` (sudo) |
-| `REAL_NAME` | `Jack Cooper-McEwan` | Full name (GECOS field) |
-| `PASSWORD_HASH` | placeholder | Crypt hash from `openssl passwd -6`, never a plain password |
-| `LOCK_ROOT` | `1` | Lock the root account |
-
-**First boot** (see [First-boot hook](#first-boot-hook))
-
-| Variable | Template | Description |
-|---|---|---|
-| `CONFIG_REPO_URL` | this repo | Repository cloned on first boot. `''` = no hook, plain base system |
-| `CONFIG_REPO_BRANCH` | `''` | Branch to clone; `''` = default branch |
-| `CONFIG_ENTRYPOINT` | `config/apply.sh` | Script to run, relative to the repository root |
-| `FIRSTBOOT_REBOOT_AFTER` | `1` | Reboot once after a successful run |
-
-**Installer**
-
-| Variable | Template | Description |
-|---|---|---|
-| `ON_FAILURE` | `shell` | `shell` = stop at a root shell. `poweroff` = save logs and power off |
+The machine's facts are fixed in a block at the top of `install.sh`: host name, timezone, locale, keymaps, user and full name, the repository for the [first-boot hook](#first-boot-hook), the target disk (`auto`: the largest internal non-USB disk of at least 40 GB), the 30-second countdown and what happens on failure (a root shell). The root account is always locked. `autoinstall.env` is sourced after that block, so a line in it overrides any of them, for example `TARGET_DISK=/dev/disk/by-id/nvme-…` to pin the disk. The VM test overrides `TARGET_DISK`, `CONFIRM_SECONDS`, `ON_FAILURE` and `CONFIG_REPO_URL` this way ([vm: Test stick](../vm/README.md#test-stick-install)).
 
 ### `packages.txt`
 
 The base package list, one or more names per line, with `#` comments. `build-usb.sh` copies it onto the stick, so changing it needs no ISO rebuild. Names are checked against the repositories before the disk is touched.
 
-The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `openssh`, `zram-generator`, `linux` and `linux-lts` (with `linux` as the default boot entry), CPU microcode, `btrfs-progs` (btrfs root), `git` (`CONFIG_REPO_URL` set) and `EXTRA_PACKAGES`. It enables `sshd`, and `plasmalogin` (the login screen) and `bluetooth` if they are installed.
+The installer always adds: `base`, `linux-firmware`, `mkinitcpio`, `sudo`, `networkmanager`, `openssh`, `zram-generator`, `linux` and `linux-lts` (with `linux` as the default boot entry), CPU microcode, `btrfs-progs` (btrfs root) and `git`. It enables `sshd`, and `plasmalogin` (the login screen) and `bluetooth` if they are installed.
 
 Only add packages the machine needs to boot to a usable desktop on this hardware. Apps belong in the config, which applies without a reinstall ([what goes in the config](../config/README.md#what-goes-in-the-config)).
 
 ## First-boot hook
 
-This is the only interface between the installer and the config. When `CONFIG_REPO_URL` is set, the installer:
+This is the only interface between the installer and the config. The installer:
 
 - adds `git`;
-- writes `/usr/local/lib/llangvilla/firstboot.sh`, which clones the repository to `/opt/llangvilla` (if not already cloned, retrying for about 5 minutes while the network comes up) and runs `CONFIG_ENTRYPOINT`. If either fails, it leaves a notice on the text console (`/etc/issue.d/`) and in the login message (`/etc/motd.d/`, shown over SSH) until a later run succeeds;
+- writes `/usr/local/lib/llangvilla/firstboot.sh`, which clones the repository to `/opt/llangvilla` (if not already cloned, retrying for about 5 minutes while the network comes up) and runs `config/apply.sh`. If either fails, it leaves a notice on the text console (`/etc/issue.d/`) and in the login message (`/etc/motd.d/`, shown over SSH) until a later run succeeds;
 - writes and enables `llangvilla-firstboot.service`, plus `NetworkManager-wait-online.service` so that `network-online.target` waits for the network.
 
 The unit runs before the login screen (`Before=display-manager.service plasmalogin.service`), with its output on the console and no time limit: stopping a run mid-upgrade could break the system. SSH and the text consoles (`Ctrl+Alt+F2`) work meanwhile. If it fails, the login screen starts anyway, with a notice on the console and in SSH logins, and the hook runs again on the next boot.
 
-The unit only runs while `/var/lib/llangvilla/firstboot.done` is absent, and that marker is written only on success. With `FIRSTBOOT_REBOOT_AFTER=1` the machine reboots once after success. The marker is written first, so the reboot cannot loop.
+The unit only runs while `/var/lib/llangvilla/firstboot.done` is absent, and that marker is written only on success. The machine reboots once after success. The marker is written first, so the reboot cannot loop.
 
 ## Maintenance
 
@@ -209,7 +164,8 @@ The unit only runs while `/var/lib/llangvilla/firstboot.done` is absent, and tha
 |---|---|
 | Base packages | Edit `packages.txt`, run `vm/test-vm.sh`, commit, re-run `build-usb.sh` |
 | Apps, theming, settings | Change `config/`, not the installer ([config](../config/README.md)) |
-| Wi-Fi, user, hostname, disk | Edit your `autoinstall.env`, re-run `build-usb.sh` (or edit the copy on the stick and run `install.sh --check` on it) |
+| Wi-Fi, password | Edit your `autoinstall.env`, re-run `build-usb.sh` (or edit the copy on the stick and run `install.sh --check` on it) |
+| User, host name, locale, disk | Edit the block at the top of `install.sh`, commit, re-run `build-usb.sh` |
 | Installer | Edit `install.sh`, run `vm/test-vm.sh`, commit, re-run `build-usb.sh` (rebuilds the ISO) |
 | Live environment | `build-usb.sh --rebuild` every few months, for newer kernel and firmware on the ISO |
 
@@ -225,7 +181,7 @@ The base uses the open-source drivers (nouveau). For the proprietary driver, add
 
 ## Troubleshooting
 
-Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-status` in `arch-autoinstall/` on the stick. On failure the installer stops at a root shell (`ON_FAILURE=shell`). Fix the problem there and run `/root/install.sh` again.
+Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-status` in `arch-autoinstall/` on the stick. On failure the installer stops at a root shell. Fix the problem there and run `/root/install.sh` again.
 
 ### Building
 
@@ -248,11 +204,11 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 |---|---|
 | `Could not find arch-autoinstall/autoinstall.env` | Run `lsblk -f`: the stick's partition is `AUTOINSTALL`. Check the folder on it is named `arch-autoinstall` |
 | `autoinstall.env has problems` | Fix the listed settings |
-| `Some packages … do not exist` | Typo or renamed package in `packages.txt` or `EXTRA_PACKAGES`. The pacman error names it |
+| `Some packages … do not exist` | Typo or renamed package in `packages.txt`. The pacman error names it |
 | `No wireless interface found` | Missing firmware or unsupported chip. Install over Ethernet |
 | `No internet over Wi-Fi` | Wrong SSID or password, or quoting. WPA3-only networks are unsupported |
 | `Could not refresh the Arch keyring` | Clock or mirror problem. Check `timedatectl`, then re-run |
-| `No suitable target disk found` | Disk under 40 GB, behind a USB bridge, or `TARGET_DISK` does not exist. Check `ls -l /dev/disk/by-id/` |
+| `No suitable target disk found` | Disk under 40 GB, behind a USB bridge, or a pinned `TARGET_DISK` does not exist. Check `ls -l /dev/disk/by-id/` |
 | Prompt to type `YES` | The disk holds data. Type `YES` only to erase it; press Enter to abort |
 | `pacstrap failed twice` | Mirror problem or package conflict (see the log). Re-run |
 | `sgdisk`/`wipefs`: disk busy | Leftover LVM or RAID. Run `vgchange -an; mdadm --stop --scan`, then re-run |
@@ -263,7 +219,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 |---|---|
 | No boot entry in the firmware menu | The fallback `\EFI\BOOT\BOOTX64.EFI` is used. Run `sudo bootctl install` |
 | Wi-Fi not connected | `nmcli device wifi connect SSID password PASS`. Profile: `/etc/NetworkManager/system-connections/autoinstall-wifi.nmconnection` |
-| SSH refused | Log in as `USER_NAME` with its password (root is locked and can't log in over SSH) |
+| SSH refused | Log in as the user (`jack`) with its password (root is locked and can't log in over SSH) |
 | First-boot hook fails | `journalctl -u llangvilla-firstboot.service -b`. Clone errors are the hook's (network, URL, branch); later errors are the [config's](../config/README.md#troubleshooting) |
 | First boot is slow | Expected: the config runs before the login screen, with no time limit. Don't power off. Watch it on the console, over SSH or on `Ctrl+Alt+F2` (`journalctl -fu llangvilla-firstboot.service`) |
 | `First-boot configuration FAILED` on the console or at SSH login | See `/var/log/llangvilla/` and `journalctl -u llangvilla-firstboot.service -b`. Fix, then reboot to retry; the notice goes away after a successful run |
@@ -273,7 +229,7 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 - The repository is public. The secrets (Wi-Fi SSID and passphrase, `PASSWORD_HASH`) exist only in your `autoinstall.env` and its copy on the stick. `build-usb.sh` deletes the stick image after writing it.
 
 - `.gitignore` excludes `autoinstall.env`, `*.iso` and `*.qcow2`. A password hash can be cracked offline, so never commit one.
-- SSH is on, with password login (Arch's stock `sshd` settings), so it is only as strong as `USER_NAME`'s password: use a strong one you don't use elsewhere. Root can't log in over SSH. Only the LAN can reach it (behind the router's NAT), and the firewall rate-limits it.
+- SSH is on, with password login (Arch's stock `sshd` settings), so it is only as strong as the user's password: use a strong one you don't use elsewhere. Root can't log in over SSH. Only the LAN can reach it (behind the router's NAT), and the firewall rate-limits it.
 - Arch has no firewall by default; the config adds one (ufw: incoming blocked, SSH rate-limited; [config](../config/README.md)).
 - The VM tests use a throwaway password, kept in `~/.cache/llangvilla/vm/`.
 
@@ -281,5 +237,5 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 
 - No disk encryption, Secure Boot signing or dual boot.
 - The first-boot hook clones over HTTPS without credentials, so the repository must be public.
-- One `autoinstall.env` means one hostname. Change `HOST_NAME` per machine.
+- One machine: its host name and user are fixed in `install.sh`.
 - btrfs only: the config's snapshots before upgrades rely on it.

@@ -20,7 +20,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 3. Ansible for the system, Nix home-manager for the user
 
-**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix.
+**Decision:** Ansible owns everything outside `$HOME` and runs as root. Its last role applies a home-manager flake (`config/home`) as the user. GUI apps, themes and anything Plasma or Qt loads come from pacman; dotfiles, settings and command-line tools come from Nix. Kept by 44.
 
 **Why:** declarative, pinned user settings that can roll back. Nix GUI apps need nixGL on Arch, Nix Qt plugins can't load into Arch's Qt, and system users (the login screen) can't see the Nix profile.
 
@@ -278,6 +278,18 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** the housekeeping checks (firmware, disk health, the apply reminder), their `/etc/motd.d` notices and `notices.nix`, which showed them and the GitHub sign-in reminder at desktop login, are gone. Plasma warns instead: `plasma-disks` (already in the base) when SMART says a disk is failing, and Discover's tray icon when fwupd finds firmware updates. Discover is installed without `packagekit-qt6`, so it can't see Arch packages and `apply.sh` stays the only upgrade path (4). Home-manager's own `autoExpire` user timer replaces the Nix cleanup unit, with the same 30 days. Applying and `gh auth login` are routine tasks in `docs/maintenance.md`, not nudges. The installer's first-boot failure notice on the console and over SSH stays ([#80](https://github.com/cqkh42/llangvilla/issues/80)). Replaces 24.
 
 **Why:** about 250 lines of scripts, generated units, a login script and VM checks for five messages, two of which stock Plasma components already give. The apply reminder nagged about a habit, and the sign-in reminder about a one-off that a failed push reports anyway; keeping either alone would keep the whole notice path. Lost: alerts for btrfs error counters and scrub results, which no stock component shows; the scrub still runs monthly and logs its result, and the real answer to a dying disk is backups (#20).
+
+## 44. Nix stays, on unstable with weekly bumps
+
+**Decision:** Nix and home-manager stay for the user layer (3), on nixpkgs unstable, home-manager master and plasma-manager trunk with Dependabot's weekly bumps (15), and will take the rest of the dotfiles too (#15). The `nix` role's `nix-users` group tasks are gone ([#76](https://github.com/cqkh42/llangvilla/issues/76)).
+
+**Why:** Nix is kept for an immutable, reproducible home: dropping it for plain files copied by Ansible would lose read-only dotfiles, pinned tool versions and generation rollback. Release branches were considered and turned down: new versions every week are wanted, and the lock still pins each one. Arch's Nix already lets every local user use the daemon, so the group was never needed.
+
+## 45. The installer's settings are the secrets only
+
+**Decision:** `autoinstall.env` holds `WIFI_SSID`, `WIFI_PSK` and `PASSWORD_HASH`. The machine's facts (host name, timezone, locale, keymaps, user, repository) and the test knobs (`TARGET_DISK`, `CONFIRM_SECONDS`, `ON_FAILURE`, `CONFIG_REPO_URL`) are a fixed block at the top of `install.sh`, which the stick's file is sourced after and can override. `WIFI_HIDDEN`, `NONBLANK_DISK`, `EXTRA_PACKAGES`, `LOCK_ROOT`, `CONFIG_REPO_BRANCH`, `CONFIG_ENTRYPOINT` and `FIRSTBOOT_REBOOT_AFTER` are gone: the root account is always locked, a disk with data always needs `YES`, the hook always runs `config/apply.sh` from the default branch and reboots once. `--check` only looks for placeholders, the hash and the Wi-Fi password length, and `make lint-env` is gone ([#82](https://github.com/cqkh42/llangvilla/issues/82)). Follows 21, 38 and 39.
+
+**Why:** most settings had one value forever, yet each carried a default, a validation rule, a code path, a README row and a template line. A fixed value in one place is the same seam to the config (1), and the user and host name were already public in the template and `host.json`. The VM test overrides what it must through the same file, so nothing new was needed for it. The `YES` guard and the countdown stay: they stop a disk being wiped by mistake.
 
 ## 46. `apply.sh` keeps its core: lock, log, pull, snapshot, upgrade, apply
 

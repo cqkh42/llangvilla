@@ -67,7 +67,7 @@ Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/wo
 
 Planned, after a dead disk, or because a reinstall is the quickest fix. Everything but `/home` comes back from the repo; `/home` comes back only from a backup ([#20](https://github.com/cqkh42/llangvilla/issues/20): none are automatic yet, so **before a planned reinstall, back up `/home` by hand**: the installer wipes the disk).
 
-1. **Replace the disk** if it failed. The new one can be any size from 40 GB; `TARGET_DISK=auto` picks the largest internal disk, or pin the new one by ID ([installer: Fill in the settings](../installer/README.md#1-fill-in-the-settings)).
+1. **Replace the disk** if it failed. The new one can be any size from 40 GB; the installer picks the largest internal disk, or pin the new one by ID with a `TARGET_DISK=` line in `autoinstall.env` ([installer: Fill in the settings](../installer/README.md#1-fill-in-the-settings)).
 2. **Get a stick.** `installer/build-usb.sh installer/autoinstall.env /dev/sdX` builds a fresh one from your filled-in settings. If those are gone, any Linux machine with Docker can build it; fill in `autoinstall.env` again (Wi-Fi, `openssl passwd -6` for the password hash). Nothing else is needed from the old machine.
 3. **Install**: boot the stick ([installer: Installing](../installer/README.md#installing)). About 20 minutes, then it powers off. First boot applies the config before the login screen (with a fresh Nix download, a while longer) and reboots once.
 4. **Restore `/home`** from the backup, if there is one, as the user, without the cache (`~/.cache`).
