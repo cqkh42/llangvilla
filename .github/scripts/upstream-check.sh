@@ -5,7 +5,6 @@
 #   - Colloid GTK theme: a newer release tag
 #   - Phinger cursors: a newer release, with its archive's SHA-256 (upstream
 #     publishes none, so it is computed here)
-#   - Panel Colorizer: a newer release tag
 # It never changes a pin: it reports, with the lines to paste.
 #
 #   .github/scripts/upstream-check.sh            print what's newer (safe anywhere)
@@ -16,7 +15,6 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 theme_defaults=$root/config/ansible/roles/theme/defaults/main.yml
-widgets_defaults=$root/config/ansible/roles/plasma_widgets/defaults/main.yml
 issues=0
 [[ ${1:-} == --issues ]] && issues=1
 
@@ -85,24 +83,6 @@ Phinger publishes no checksums; this is the SHA-256 of the archive downloaded ju
   \`theme_phinger_tag: $latest\`
   \`theme_phinger_sha256: $sha\`
 - Then run the VM test before merging."
-fi
-
-# ---- Panel Colorizer: the newest release tag (vX.Y.Z)
-repo=$(var plasma_widgets_colorizer_repo "$widgets_defaults") pin=$(var plasma_widgets_colorizer_version "$widgets_defaults")
-tags=$(git ls-remote --tags "$repo")
-latest=$(sed -n 's|.*refs/tags/\(v[0-9][^^]*\)$|\1|p' <<<"$tags" | sort -V | tail -n1)
-if [[ -n $latest ]]; then
-  commit=$(awk -v t="refs/tags/$latest^{}" '$2 == t {print $1}' <<<"$tags")
-  [[ -n $commit ]] || commit=$(awk -v t="refs/tags/$latest" '$2 == t {print $1}' <<<"$tags")
-  if [[ $commit != "$pin" ]]; then
-    report "Upstream: Panel Colorizer has a new release" "A newer release tag than the pinned commit: **$latest**.
-
-- Release: $repo/releases/tag/$latest (changes: $repo/compare/$pin...$commit)
-- To upgrade, set in \`config/ansible/roles/plasma_widgets/defaults/main.yml\`:
-  \`plasma_widgets_colorizer_version: $commit   # tag $latest\`
-- Its settings in \`config/home/modules/plasma.nix\` are merged over its defaults; check the changelog for renamed ones.
-- Then run the VM test before merging."
-  fi
 fi
 
 echo

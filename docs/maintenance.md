@@ -44,7 +44,6 @@ The branch rules are two rulesets (Settings → Rules) and the merge methods are
 | nixpkgs, home-manager, plasma-manager (`config/home/flake.lock`) | Dependabot, weekly, into `develop` | Automatically, once lint passes; the VM test checks it in the next release |
 | Colloid themes (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new commit, weekly | **By hand**: paste the commit, open a PR into `develop` |
 | Phinger cursors (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new tag and its archive's SHA-256, weekly | **By hand**: paste both, open a PR into `develop` |
-| Panel Colorizer (`config/ansible/roles/plasma_widgets/defaults/main.yml`) | The upstream check opens an issue with the new release's commit, weekly | **By hand**: paste the commit, check its changelog against `plasma.nix`'s settings, open a PR into `develop` |
 | Arch packages, the ISO's `archlinux` image | Not pinned (rolling) | The weekly VM test catches breakage; snapshots are the undo |
 
 Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/workflows/dependabot-automerge.yml`, the upstream check in `.github/workflows/upstream-check.yml` (run it by hand from the Actions tab). The reasons are [decision 15](decisions.md#15-dependency-bumps-dependabot-wherever-it-can-an-upstream-check-for-the-rest).

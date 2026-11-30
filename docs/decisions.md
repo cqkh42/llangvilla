@@ -262,3 +262,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** `vm/test-vm.sh` installs, checks the base system, runs the real first boot, applies again expecting `changed=0`, reboots, logs in and re-applies. Beyond that it checks a result only where a change once succeeded without landing, with the decision each check comes from (`check_past_bugs` and the desktop login). `vm/checks/config.sh`, the fake-snapshot pruning test, the firewall, zswap, mirror and man-page checks, and the `--baked` and `--no-firstboot` options and the `live` and `ssh` commands are gone ([#73](https://github.com/cqkh42/llangvilla/issues/73)).
 
 **Why:** most of the checks restated what a task already guarantees (if it failed, the play failed), so every visible config change meant editing the test too, and several PRs only fixed the test. The debug modes were for occasional manual use and cost code and docs all the time. A real stick is no longer tried in the VM; it is proved when it is used.
+
+## 43. No Panel Colorizer: Plasma's own translucent top bar
+
+**Decision:** replaces the Panel Colorizer part of 34. The `plasma_widgets` role, Panel Colorizer's settings in `plasma.nix`, its upstream check and its two VM checks are gone. The top bar uses Plasma's `translucent` panel opacity, blurred by KWin's blur effect; icons get Plasma's normal hover highlight, not an accent tint ([#75](https://github.com/cqkh42/llangvilla/issues/75)).
+
+**Why:** it was the only thing built from source (a C++ plugin compiled with CMake against Arch's Qt), rebuilt on every Qt or Plasma upgrade, and the one part that could crash Plasma after an ordinary `pacman -Syu`. All that for a 20% wash and a hover tint; Plasma's built-in translucency is close enough. Its removal needed no cleanup tasks: the machine has never been built (as in #84).
