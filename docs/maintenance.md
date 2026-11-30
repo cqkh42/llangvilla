@@ -41,8 +41,7 @@ The branch rules are two rulesets (Settings → Rules) and the merge methods are
 |---|---|---|
 | GitHub Actions | Dependabot, weekly (Sundays), into `develop` | Automatically, once lint passes |
 | The linters (`.github/lint/requirements.txt`) | Dependabot, weekly, into `develop` | Automatically, once lint passes |
-| nixpkgs, home-manager (`config/home/flake.lock`), within their release branch | Dependabot, weekly, into `develop` | Automatically, once lint passes; the VM test checks it in the next release |
-| The next NixOS release (May and November); plasma-manager | **By hand**: change the branches (`nixos-YY.MM`, `release-YY.MM`) or plasma-manager's `rev` in `config/home/flake.nix`, run `nix flake lock` in `config/home`, open a PR into `develop` | After lint passes; start the VM test on the branch first, since a release changes module options |
+| nixpkgs, home-manager, plasma-manager (`config/home/flake.lock`) | Dependabot, weekly, into `develop` | Automatically, once lint passes; the VM test checks it in the next release |
 | Colloid themes (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new commit, weekly | **By hand**: paste the commit, open a PR into `develop` |
 | Phinger cursors (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new tag and its archive's SHA-256, weekly | **By hand**: paste both, open a PR into `develop` |
 | Panel Colorizer (`config/ansible/roles/plasma_widgets/defaults/main.yml`) | The upstream check opens an issue with the new release's commit, weekly | **By hand**: paste the commit, check its changelog against `plasma.nix`'s settings, open a PR into `develop` |
@@ -63,7 +62,6 @@ Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/wo
 
 | Task | What to do | Details |
 |---|---|---|
-| Move Nix to the new release | Each May and November, once `nixos-YY.MM` exists | [Dependency bumps](#dependency-bumps) |
 | Refresh the installer ISO | `installer/build-usb.sh --rebuild installer/autoinstall.env /dev/sdX`, for a newer live kernel and firmware on the stick | [installer: Maintenance](../installer/README.md#maintenance) |
 
 ## Reinstalling

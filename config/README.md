@@ -121,7 +121,7 @@ config/
 nix run path:config/home#home-manager -- switch -b backup --flake path:config/home#<user>   # user from host.json
 ```
 
-- **Pinned.** nixpkgs and home-manager follow a release branch (`nixos-26.11`, `release-26.11`) and plasma-manager is pinned to a commit in `flake.nix`; `flake.lock` fixes the exact commits. Lock updates bring the release's fixes only. Moving to the next release (May and November) or a newer plasma-manager is an edit to `flake.nix` ([maintenance: Dependency bumps](../docs/maintenance.md#dependency-bumps)).
+- **Pinned.** `flake.lock` fixes nixpkgs, home-manager and plasma-manager. Nothing changes until you run `nix flake update` in `config/home`, test in the VM and commit the new lock.
 - **`path:`, not git.** The checkout in `/opt/llangvilla` belongs to root and the VM test copies `config/` without `.git`; a `path:` reference works for both.
 - **Existing files are backed up once.** `-b backup` moves a file home-manager would replace to `*.backup` (the stock `~/.bashrc` becomes `~/.bashrc.backup`). A later clash on the same file replaces that backup instead of failing the switch (`HOME_MANAGER_BACKUP_OVERWRITE`), so edit dotfiles in the repo, not on the machine. The three GTK files are overwritten without any backup, since Plasma's GTK sync may rewrite them (`gtk.nix`).
 - **First run is slow.** It fetches nixpkgs and downloads from cache.nixos.org, which first boot waits for (it has no time limit). Later runs take seconds.
