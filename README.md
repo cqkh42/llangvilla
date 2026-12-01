@@ -61,17 +61,18 @@ The branch rules are two rulesets (Settings → Rules) and the merge methods are
 | nixpkgs, home-manager, plasma-manager (`config/home/flake.lock`) | Dependabot, weekly, into `develop` | Automatically, once lint passes; the VM test checks it in the next release |
 | Colloid themes (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new commit, weekly | **By hand**: paste the commit, open a PR into `develop` |
 | Phinger cursors (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new tag and its archive's SHA-256, weekly | **By hand**: paste both, open a PR into `develop` |
-| Arch packages, the ISO's `archlinux` image | Not pinned (rolling) | The weekly VM test catches breakage; snapshots are the undo |
+| Arch packages, the ISO's `archlinux` image | Not pinned (rolling) | A release's VM test catches breakage; snapshots are the undo |
 
 Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/workflows/dependabot-automerge.yml`, the upstream check in `.github/workflows/upstream-check.yml` (run it by hand from the Actions tab).
 
-When the weekly VM test fails on `main` with nothing changed here, Arch changed something: read the log, reproduce with `make vm`, and often just wait a few days.
+When the VM test fails with nothing changed here, Arch changed something: read the log, reproduce with `make vm`, and often just wait a few days.
 
 ## Reinstalling
 
 Everything but `/home` comes back from the repo. **Back up `/home` by hand first**: the installer wipes the disk, and there are no automatic backups yet ([#20](https://github.com/cqkh42/llangvilla/issues/20)).
 
-1. Build a stick and boot it ([installer](installer/README.md)). It installs, powers off, and on the next boot applies the config and reboots once.
-2. Restore `/home` (without `~/.cache`), then `sudo /opt/llangvilla/config/apply.sh` so home-manager takes its files back.
-3. `gh auth login` (GitHub.com, HTTPS, browser): pushes fail until you do.
-4. Check `systemctl --failed` is empty.
+1. Run the VM test on `main` (Actions → **VM install test**): Arch may have broken the installer since the last release.
+2. Build a stick and boot it ([installer](installer/README.md)). It installs, powers off, and on the next boot applies the config and reboots once.
+3. Restore `/home` (without `~/.cache`), then `sudo /opt/llangvilla/config/apply.sh` so home-manager takes its files back.
+4. `gh auth login` (GitHub.com, HTTPS, browser): pushes fail until you do.
+5. Check `systemctl --failed` is empty.

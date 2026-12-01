@@ -17,7 +17,7 @@ The root `README.md` has the overview, the `make` targets, routine tasks, releas
 - `config/` – part 2: `apply.sh`, the Ansible playbook (`config/ansible`), the home-manager flake (`config/home`, with `theme.json` for the look and `host.json` for the machine's facts, both read by Nix and Ansible).
 - `vm/` – part 3: `test-vm.sh`, the QEMU test of both; `checks/base.sh` holds the base-system checks it runs on the VM.
 - `docs/design.md` – what the machine should be.
-- `.github/` – CI (lint on every push; the VM test on PRs into `main`, weekly and on demand), Dependabot, the upstream check.
+- `.github/` – CI (lint on every push; the VM test on PRs into `main` and on demand), Dependabot, the upstream check.
 - The to-do list is GitHub issues (no `TODO.md`).
 
 The only link between parts 1 and 2 is the first-boot hook: the installer clones the repo to `/opt/llangvilla` and runs `config/apply.sh`. Keep it that way: the installer must not know about Ansible, and the config must not assume installer settings.

@@ -24,7 +24,7 @@ It can't test Wi-Fi, the real firmware, the `YES` prompt, a pinned `TARGET_DISK`
 
 ## CI
 
-`.github/workflows/vm-test.yml` runs `vm/test-vm.sh all` on every PR into `main` (a required check), every Monday on `main` to catch Arch breakage, and on demand on any branch (Actions → **VM install test**). It uploads the installer logs and screenshots.
+`.github/workflows/vm-test.yml` runs `vm/test-vm.sh all` on every PR into `main` (a required check) and on demand on any branch (Actions → **VM install test**). It uploads the installer logs and screenshots.
 
 ## Troubleshooting
 
