@@ -260,7 +260,7 @@ The config doesn't notice what it no longer mentions: taking a package, a file o
 | `Look up the login screen's system user` fails | PLM's system user isn't `plasmalogin`. Find it with `getent passwd \| grep -i login` and set `login_screen_greeter_user` |
 | `Apply the user layer` fails | Read the home-manager error in the output. A file it won't replace: move it aside and re-run. A Nix permission error: check `nix-daemon.socket` is running and `allowed-users` in `/etc/nix/nix.conf` (Arch's default lets every local user in) |
 | `Check out each Colloid theme` fails | GitHub unreachable, or a pinned commit no longer exists upstream. Pick another commit |
-| `First-boot configuration FAILED` on the console or at SSH login | The first run failed. Read `journalctl -u llangvilla-firstboot.service -b`, fix, then reboot to retry |
+| Stock Plasma after first boot, or `llangvilla-firstboot.service` in `systemctl --failed` | The first run failed. Read `journalctl -u llangvilla-firstboot.service -b`, fix, then reboot to retry |
 | `Another apply.sh is already running` | Another run (the first-boot hook, or another terminal) holds the lock in `/run/llangvilla-apply.lock`. Wait for it, or check with `pgrep -af apply.sh` |
 | SSH times out for a while after many quick connections | The firewall's rate limit (6 new connections in 30 s from one address). Wait half a minute, and reuse connections in scripts: `ControlMaster`/`ControlPersist` in `~/.ssh/config` |
 | A service on the machine isn't reachable from the network | The firewall blocks incoming traffic. Open its port in the role that adds the service (`community.general.ufw`), not by hand |

@@ -11,7 +11,7 @@ What looking after the machine and the repo involves, and where the details are.
 | Act on a failing disk | When Plasma warns that a disk is failing (`plasma-disks`), or files read with I/O errors | **Back up first** ([#20](https://github.com/cqkh42/llangvilla/issues/20)). SMART failing: replace the disk, then [reinstall](#reinstalling). btrfs errors: `sudo btrfs device stats /` and `sudo btrfs scrub status /`; errors that keep growing mean the disk is going | [config: Housekeeping](../config/README.md#housekeeping) |
 | Undo a bad upgrade | When something broke after an `apply.sh` | Roll back soon: every run takes a new snapshot and only the newest 3 are kept | [config: Snapshots](../config/README.md#snapshots) |
 | Sign in to GitHub | After an install (a push fails until you do) | `gh auth login` (GitHub.com, HTTPS, browser). Git pushes use the same login | [Reinstalling](#reinstalling) |
-| Look at a failed first boot | `First-boot configuration FAILED` on the console or at SSH login | `journalctl -u llangvilla-firstboot.service -b`, fix, reboot to retry | [installer: Troubleshooting](../installer/README.md#after-the-install) |
+| Look at a failed first boot | Errors on the console, no reboot, stock Plasma at login | `journalctl -u llangvilla-firstboot.service -b`, fix, reboot to retry | [installer: Troubleshooting](../installer/README.md#after-the-install) |
 
 Cleaning up is automatic: the package cache, old home-manager generations and the Nix store are pruned weekly, and `/` is scrubbed monthly ([config: Housekeeping](../config/README.md#housekeeping)).
 

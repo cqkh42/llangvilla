@@ -55,6 +55,5 @@ if [[ -n $EXP_WIFI ]]; then check "Wi-Fi profile, mode 600" wifi_profile; fi
 if [[ -n $EXP_FIRSTBOOT ]]; then
   check "first-boot hook done marker" test -e /var/lib/llangvilla/firstboot.done
   check "repo checkout in /opt/llangvilla" test -d /opt/llangvilla/.git
-  check "no first-boot failure notice" test ! -e /etc/issue.d/llangvilla-firstboot.issue
 fi
 exit $fails

@@ -151,10 +151,10 @@ Only add packages the machine needs to boot to a usable desktop on this hardware
 This is the only interface between the installer and the config. The installer:
 
 - adds `git`;
-- writes `/usr/local/lib/llangvilla/firstboot.sh`, which clones the repository to `/opt/llangvilla` (if not already cloned, retrying for about 5 minutes while the network comes up) and runs `config/apply.sh`. If either fails, it leaves a notice on the text console (`/etc/issue.d/`) and in the login message (`/etc/motd.d/`, shown over SSH) until a later run succeeds;
+- writes `/usr/local/lib/llangvilla/firstboot.sh`, which clones the repository to `/opt/llangvilla` (if not already cloned, retrying for about 5 minutes while the network comes up) and runs `config/apply.sh`;
 - writes and enables `llangvilla-firstboot.service`, plus `NetworkManager-wait-online.service` so that `network-online.target` waits for the network.
 
-The unit runs before the login screen (`Before=display-manager.service plasmalogin.service`), with its output on the console and no time limit: stopping a run mid-upgrade could break the system. SSH and the text consoles (`Ctrl+Alt+F2`) work meanwhile. If it fails, the login screen starts anyway, with a notice on the console and in SSH logins, and the hook runs again on the next boot.
+The unit runs before the login screen (`Before=display-manager.service plasmalogin.service`), with its output on the console and no time limit: stopping a run mid-upgrade could break the system. SSH and the text consoles (`Ctrl+Alt+F2`) work meanwhile. If it fails, the login screen starts anyway, with no reboot and stock Plasma instead of the config's look, and the hook runs again on the next boot.
 
 The unit only runs while `/var/lib/llangvilla/firstboot.done` is absent, and that marker is written only on success. The machine reboots once after success. The marker is written first, so the reboot cannot loop.
 
@@ -220,9 +220,8 @@ Every run, including failed ones, leaves `logs/install-*.log` and `logs/last-sta
 | No boot entry in the firmware menu | The fallback `\EFI\BOOT\BOOTX64.EFI` is used. Run `sudo bootctl install` |
 | Wi-Fi not connected | `nmcli device wifi connect SSID password PASS`. Profile: `/etc/NetworkManager/system-connections/autoinstall-wifi.nmconnection` |
 | SSH refused | Log in as the user (`jack`) with its password (root is locked and can't log in over SSH) |
-| First-boot hook fails | `journalctl -u llangvilla-firstboot.service -b`. Clone errors are the hook's (network, URL, branch); later errors are the [config's](../config/README.md#troubleshooting) |
+| First-boot hook fails: errors on the console, no reboot, stock Plasma at login | `journalctl -u llangvilla-firstboot.service -b`. Fix, then reboot to retry. Clone errors are the hook's (network, URL, branch); later errors are the [config's](../config/README.md#troubleshooting) |
 | First boot is slow | Expected: the config runs before the login screen, with no time limit. Don't power off. Watch it on the console, over SSH or on `Ctrl+Alt+F2` (`journalctl -fu llangvilla-firstboot.service`) |
-| `First-boot configuration FAILED` on the console or at SSH login | See `journalctl -u llangvilla-firstboot.service -b`. Fix, then reboot to retry; the notice goes away after a successful run |
 
 ## Security
 

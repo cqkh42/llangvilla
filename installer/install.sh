@@ -394,23 +394,6 @@ if [[ -n $CONFIG_REPO_URL ]]; then
     printf 'url=%q dir=/opt/llangvilla\n' "$CONFIG_REPO_URL"
     # The script itself. ShellCheck can't see inside a heredoc; the VM test runs it.
     cat <<'FIRSTBOOT'
-# On failure, say so where you will see it: the text console (/etc/issue.d) and
-# SSH or console logins (/etc/motd.d). Cleared by the next successful run.
-notice=llangvilla-firstboot
-on_exit() {
-  local rc=$?
-  if (( rc == 0 )); then
-    rm -f "/etc/issue.d/$notice.issue" "/etc/motd.d/$notice"
-    return
-  fi
-  mkdir -p /etc/issue.d /etc/motd.d
-  printf '%s\n' \
-    "First-boot configuration FAILED (exit $rc). It runs again on the next boot." \
-    "Log: journalctl -u llangvilla-firstboot.service -b" "" \
-    | tee "/etc/issue.d/$notice.issue" > "/etc/motd.d/$notice"
-}
-trap on_exit EXIT
-
 # The network can be slow to come up (Wi-Fi): retry the clone for about 5 minutes.
 if [[ ! -d $dir/.git ]]; then
   for attempt in $(seq 1 30); do
@@ -426,8 +409,9 @@ FIRSTBOOT
   } > "$T/usr/local/lib/llangvilla/firstboot.sh"
   chmod 755 "$T/usr/local/lib/llangvilla/firstboot.sh"
 
-  # Runs to completion BEFORE the login screen (the display manager) starts. A failure
-  # does not block it; the unit simply tries again on the next boot. plasmalogin is
+  # Runs to completion BEFORE the login screen (the display manager) starts, with its
+  # output on the console. A failure does not block it (you get stock Plasma and no
+  # reboot); the unit simply tries again on the next boot. plasmalogin is
   # named as well as the display-manager alias, so the order holds either way.
   # No time limit: killing the run mid `pacman -Syu` could break the system. While it
   # runs, SSH and the text consoles (Ctrl+Alt+F2) work.

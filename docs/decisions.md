@@ -42,7 +42,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 6. First boot: everything before the login screen, no time limit
 
-*Amended by 46:* the log is the unit's journal, not `/var/log/llangvilla/`.
+*Amended by 46:* the log is the unit's journal, not `/var/log/llangvilla/`. *Amended by 48:* no failure notice.
 
 **Decision:** the whole config runs at first boot, before the login screen, with no time limit. The clone retries for about 5 minutes; a failure leaves a notice on the console and in SSH logins; every run is logged in `/var/log/llangvilla/`; a stale pacman lock is removed when no pacman runs (#17).
 
@@ -277,7 +277,7 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 
 ## 43. No notices of our own: Plasma warns, the docs remind
 
-**Decision:** the housekeeping checks (firmware, disk health, the apply reminder), their `/etc/motd.d` notices and `notices.nix`, which showed them and the GitHub sign-in reminder at desktop login, are gone. Plasma warns instead: `plasma-disks` (already in the base) when SMART says a disk is failing, and Discover's tray icon when fwupd finds firmware updates. Discover is installed without `packagekit-qt6`, so it can't see Arch packages and `apply.sh` stays the only upgrade path (4). Home-manager's own `autoExpire` user timer replaces the Nix cleanup unit, with the same 30 days. Applying and `gh auth login` are routine tasks in `docs/maintenance.md`, not nudges. The installer's first-boot failure notice on the console and over SSH stays ([#80](https://github.com/cqkh42/llangvilla/issues/80)). Replaces 24.
+**Decision:** the housekeeping checks (firmware, disk health, the apply reminder), their `/etc/motd.d` notices and `notices.nix`, which showed them and the GitHub sign-in reminder at desktop login, are gone. Plasma warns instead: `plasma-disks` (already in the base) when SMART says a disk is failing, and Discover's tray icon when fwupd finds firmware updates. Discover is installed without `packagekit-qt6`, so it can't see Arch packages and `apply.sh` stays the only upgrade path (4). Home-manager's own `autoExpire` user timer replaces the Nix cleanup unit, with the same 30 days. Applying and `gh auth login` are routine tasks in `docs/maintenance.md`, not nudges. The installer's first-boot failure notice stayed until 48 ([#80](https://github.com/cqkh42/llangvilla/issues/80)). Replaces 24.
 
 **Why:** about 250 lines of scripts, generated units, a login script and VM checks for five messages, two of which stock Plasma components already give. The apply reminder nagged about a habit, and the sign-in reminder about a one-off that a failed push reports anyway; keeping either alone would keep the whole notice path. Lost: alerts for btrfs error counters and scrub results, which no stock component shows; the scrub still runs monthly and logs its result, and the real answer to a dying disk is backups (#20).
 
@@ -304,3 +304,9 @@ Entries 1–19 come from the holistic review of November 2026; 20–26 from its 
 **Decision:** replaces the Panel Colorizer part of 34. The `plasma_widgets` role, Panel Colorizer's settings in `plasma.nix`, its upstream check and its two VM checks are gone. The top bar uses Plasma's `translucent` panel opacity, blurred by KWin's blur effect; icons get Plasma's normal hover highlight, not an accent tint ([#75](https://github.com/cqkh42/llangvilla/issues/75)).
 
 **Why:** it was the only thing built from source (a C++ plugin compiled with CMake against Arch's Qt), rebuilt on every Qt or Plasma upgrade, and the one part that could crash Plasma after an ordinary `pacman -Syu`. All that for a 20% wash and a hover tint; Plasma's built-in translucency is close enough. Its removal needed no cleanup tasks: the machine has never been built (as in #84).
+
+## 48. No first-boot failure notice
+
+**Decision:** replaces the notice part of 6 and the last of 43. The first-boot hook no longer writes a failure notice to `/etc/issue.d` and `/etc/motd.d`; it is just the clone and `apply.sh` ([#89](https://github.com/cqkh42/llangvilla/issues/89)).
+
+**Why:** first boot happens once per reinstall, with the owner watching. Its output is on the console as it runs, a failure means no reboot and stock Plasma at the login screen, the unit retries every boot and shows in `systemctl --failed`. The notice only helped an unwatched first boot.

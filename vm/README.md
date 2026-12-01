@@ -77,7 +77,7 @@ The stick is the real one: `installer/build-usb.sh` builds its image from the IS
 - NetworkManager, sshd and the display manager are active, and the login screen is up (a logind greeter session)
 - root is locked
 - the Wi-Fi profile has mode 600
-- the first-boot hook ran: its done marker and `/opt/llangvilla` exist, and there is no failure notice. `check` waits for the hook, and stops early with its journal and the newest `apply.sh` log if it fails
+- the first-boot hook ran: its done marker and `/opt/llangvilla` exist. `check` waits for the hook, and stops early with its journal and the newest `apply.sh` log if it fails
 
 If a base check fails, `all` still runs the config phase and fails at the end, so one run reports both.
 
@@ -85,7 +85,7 @@ It also saves a screenshot of the login screen to `~/.cache/llangvilla/vm/logs/s
 
 ### First boot from the working tree
 
-`install` commits a snapshot of the working tree (uncommitted and untracked files included, ignored ones not) into a throwaway repo, `~/.cache/llangvilla/vm/worktree-git/`. While the VM runs, the test serves it over plain HTTP on the host's loopback (port `VM_GIT_PORT`, default 8418), which the VM reaches as `10.0.2.2`. The test env points `CONFIG_REPO_URL` there, so the installed system runs the **real** hand-over on your changes: clone to `/opt/llangvilla`, `config/apply.sh` (with its `git pull`), the restart report, the failure notice, the reboot. Nothing needs pushing first.
+`install` commits a snapshot of the working tree (uncommitted and untracked files included, ignored ones not) into a throwaway repo, `~/.cache/llangvilla/vm/worktree-git/`. While the VM runs, the test serves it over plain HTTP on the host's loopback (port `VM_GIT_PORT`, default 8418), which the VM reaches as `10.0.2.2`. The test env points `CONFIG_REPO_URL` there, so the installed system runs the **real** hand-over on your changes: clone to `/opt/llangvilla`, `config/apply.sh` (with its `git pull`), the reboot. Nothing needs pushing first.
 
 ### Config (`config`)
 
