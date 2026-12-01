@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-  workflow_dispatch:   # the Dependabot follow-up starts it on develop after a merge
+  workflow_dispatch:   # run it by hand from the Actions tab
 
 permissions:
   contents: read

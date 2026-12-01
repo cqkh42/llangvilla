@@ -63,7 +63,7 @@ The branch rules are two rulesets (Settings → Rules) and the merge methods are
 | Phinger cursors (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new tag and its archive's SHA-256, weekly | **By hand**: paste both, open a PR into `develop` |
 | Arch packages, the ISO's `archlinux` image | Not pinned (rolling) | A release's VM test catches breakage; snapshots are the undo |
 
-Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/workflows/dependabot-automerge.yml`, the upstream check in `.github/workflows/upstream-check.yml` (run it by hand from the Actions tab).
+Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/workflows/dependabot-automerge.yml` (it turns on GitHub's auto-merge, which waits for the required checks), the upstream check in `.github/workflows/upstream-check.yml` (run it by hand from the Actions tab).
 
 When the VM test fails with nothing changed here, Arch changed something: read the log, reproduce with `make vm`, and often just wait a few days.
 
