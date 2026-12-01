@@ -1,7 +1,7 @@
 ---
 # Apps and tools on top of the base system. The base (desktop, drivers, audio,
-# networking) comes from installer/packages.txt; see config/README.md for which
-# list a package belongs in.
+# networking) comes from installer/packages.txt, which holds only what's needed
+# to boot to a usable desktop.
 packages_install:
   - kate
   - ark
@@ -30,5 +30,5 @@ packages_install:
   - inter-font
   - ttf-jetbrains-mono-nerd
 
-# Packages to take off the machine (config/README.md, Removing things).
+# Packages to take off the machine: dropping one from the list above leaves it installed.
 packages_remove: []

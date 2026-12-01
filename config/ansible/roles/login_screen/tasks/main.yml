@@ -1,7 +1,7 @@
 ---
 # Themes Plasma Login Manager to match the desktop. PLM comes from the base
 # (installer/packages.txt); this role only writes files it reads on start, so it
-# never restarts the display manager (config/README.md, Writing tasks).
+# never restarts the display manager.
 - name: Check Plasma Login Manager is installed (it comes from installer/packages.txt)
   ansible.builtin.stat:
     path: /usr/lib/systemd/system/plasmalogin.service

@@ -2,8 +2,7 @@ name: Dependabot follow-up
 
 # After Lint finishes on a Dependabot branch, its PR into develop is squash-merged
 # if lint passed: GitHub Actions, linter and Nix bumps alike. None of them reach the
-# machine until the next release (develop -> main), which the VM test gates
-# (docs/maintenance.md, Releases).
+# machine until the next release (develop -> main), which the VM test gates.
 # After a merge it starts Lint on develop: a merge made with this workflow's token
 # triggers no push workflows. Runs in the base repository's context (workflow_run),
 # so it never checks out or runs the PR's code; it only calls the GitHub API.

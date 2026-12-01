@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the zero-touch install stick (installer/README.md, "Building the stick").
+# Builds the zero-touch install stick.
 #
 #   installer/build-usb.sh [--rebuild]                     build the ISO only
 #   installer/build-usb.sh [--rebuild] ENV_FILE            ... and the stick image
@@ -98,4 +98,4 @@ lsblk -nrpo NAME,MOUNTPOINT "$disk" | awk 'NF >= 2 {print $1}' | xargs -r sudo u
 sudo wipefs -qa "$disk"
 sudo dd if="$img" of="$disk" bs=4M conv=fsync status=progress
 rm -f "$img"
-say "Done: remove the stick and boot the machine from it (installer/README.md, Installing)"
+say "Done: remove the stick and boot the machine from it"

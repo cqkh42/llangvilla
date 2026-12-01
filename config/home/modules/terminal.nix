@@ -1,4 +1,4 @@
-# Konsole (docs/design.md, "Terminal"): a Colloid dark colour scheme and the default
+# Konsole: a Colloid dark colour scheme and the default
 # profile, which Dolphin's and Kate's terminal panels use too. The menu bar is off in
 # apps.nix. Colloid ships no Konsole scheme, so this one is built from Colloid's own
 # palette (Colloid-gtk-theme, src/sass/_color-palette-default.scss): each hue's dark

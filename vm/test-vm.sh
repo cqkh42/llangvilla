@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tries the whole flow in a QEMU VM (UEFI via OVMF): the installer (part 1) and the
 # config (part 2), from the working tree. No stick or real hardware needed, and
-# nothing outside ~/.cache/llangvilla/vm is touched. vm/README.md is the guide.
+# nothing outside ~/.cache/llangvilla/vm is touched.
 #
 # Usage: vm/test-vm.sh [COMMAND] [OPTIONS]
 #
@@ -107,7 +107,7 @@ find_ovmf() {
 
 need() {
   local c
-  for c in "$@"; do command -v "$c" >/dev/null || die "Missing command: $c (vm/README.md, Requirements)"; done
+  for c in "$@"; do command -v "$c" >/dev/null || die "Missing command: $c"; done
 }
 
 find_iso() {
@@ -498,13 +498,13 @@ print(" ".join(f"{k}={shlex.quote(x)}" for k, x in v.items()))
   { echo "$vars"; cat <<'SH'; } | vm_root_sh || die "A result that once failed silently is wrong again (above)."
 fails=0
 bad() { echo "  ✖ $*"; fails=1; }
-# Decision 13: the login screen's scheme was rewritten on every apply. Once the greeter
+# Once broke silently: the login screen's scheme was rewritten on every apply. Once the greeter
 # has started, Plasma swaps ColorScheme for the SHA-1 of the scheme file; either is fine.
 greeter=$(getent passwd plasmalogin | cut -d: -f6)
 h=$(sha1sum "/usr/share/color-schemes/$SCHEME.colors" | cut -d' ' -f1)
 grep -qx -e "ColorScheme=$SCHEME" -e "ColorSchemeHash=$h" "$greeter/.config/kdeglobals" \
   || bad "the login screen's colour scheme is not $SCHEME"
-# Decision 28: Colloid's stale stylesheets keep the panel light. No SVG may define
+# Once broke silently: Colloid's stale stylesheets keep the panel light. No SVG may define
 # .ColorScheme-Background more than once.
 while IFS= read -r -d '' f; do
   (( $(zcat -f "$f" | grep -c '\.ColorScheme-Background *{') > 1 )) && bad "stale stylesheet in $f"
