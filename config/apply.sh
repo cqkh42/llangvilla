@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# config/apply.sh - personalise this machine from this repo (part 2, config/README.md).
+# config/apply.sh - personalise this machine from this repo.
 # The one entrypoint for the config: the installer's first-boot hook runs it once,
 # and you re-run it whenever the config changes. Safe to run again and again.
 #
@@ -10,11 +10,11 @@
 #                                                    args after -- go to ansible-playbook
 #
 # Every run takes a snapshot of / (the newest 3 are kept), then a full `pacman -Syu`:
-# on Arch, installing packages against a stale database is a partial upgrade
-# (config/README.md). Read https://archlinux.org/news/ first: some posts need a manual step.
+# on Arch, installing packages against a stale database is a partial upgrade.
+# Read https://archlinux.org/news/ first: some posts need a manual step.
 #
 # Must not reboot or restart the display manager: at first boot it runs before the
-# login screen (config/README.md, "Writing tasks").
+# login screen.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -64,8 +64,8 @@ if [[ -e /var/lib/pacman/db.lck ]] && ! pgrep -x pacman >/dev/null; then
 fi
 
 # 3. A read-only snapshot of / as /.snapshots/before-upgrade-<time>, keeping the newest
-# 3: the undo for a bad Arch upgrade, which re-applying can't fix (config/README.md,
-# "Snapshots"). Covers / only: /home, logs and the package cache are separate subvolumes.
+# 3: the undo for a bad Arch upgrade, which re-applying can't fix.
+# Covers / only: /home, logs and the package cache are separate subvolumes.
 if [[ $(findmnt -no FSTYPE /) == btrfs ]] && btrfs subvolume show /.snapshots >/dev/null 2>&1; then
   snap=/.snapshots/before-upgrade-$(date +%Y%m%d-%H%M%S)
   btrfs subvolume snapshot -r / "$snap" >/dev/null || die "Could not snapshot / to $snap, so not upgrading."

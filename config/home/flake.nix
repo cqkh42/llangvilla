@@ -1,5 +1,5 @@
 {
-  # The user layer (config/README.md, "User layer"): home-manager owns $HOME.
+  # The user layer: home-manager owns $HOME.
   # Ansible's home_manager role applies it with:
   #   nix run path:config/home#home-manager -- switch -b backup --flake path:config/home#<user>
   # Inputs are fetched with git (shallow) and pinned by flake.lock; update them

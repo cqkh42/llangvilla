@@ -1,152 +1,36 @@
 # vm
 
-Runs the installer and the config from the working tree in a QEMU VM with UEFI firmware. It needs no USB stick or spare hardware, and only writes to `~/.cache/llangvilla/vm/` and the stick image, `~/.cache/llangvilla/stick.img`. Use it to test changes before they reach the real machine, and to see what the result looks like.
-
-## Quick start
+Runs the installer and the config from the working tree in a QEMU VM with UEFI firmware. It only writes to `~/.cache/llangvilla/`. Commands, options and environment variables are in `vm/test-vm.sh --help`.
 
 ```bash
-installer/build-usb.sh                 # build the ISO once
-vm/test-vm.sh                          # install, check the base, apply the config
-vm/test-vm.sh boot                     # open the result in a window (user jack, password test)
+installer/build-usb.sh       # build the ISO once
+vm/test-vm.sh                # install, check the base, apply the config
+vm/test-vm.sh config         # re-apply config/ to the existing install: the quick loop
+vm/test-vm.sh boot           # look at it in a window (user jack, password test)
 ```
 
-## Requirements
+Needs QEMU, OVMF, the stick-building tools ([installer: Requirements](../installer/README.md#requirements)) and write access to `/dev/kvm` (`sudo usermod -aG kvm "$USER"`, then log in again); without KVM an install takes hours.
 
-- QEMU, OVMF (UEFI firmware), bsdtar, mtools, dosfstools, sfdisk, OpenSSH and OpenSSL. Package names are in [installer: Requirements](../installer/README.md#requirements).
-- An ISO from `installer/build-usb.sh`. The newest one in the cache is used by default.
-- Write access to `/dev/kvm`: run `sudo usermod -aG kvm "$USER"`, then log in again. Without it QEMU falls back to software emulation, and an install takes hours.
+## What it tests
 
-## Usage
+1. **Install** from the real stick image, built by `build-usb.sh` from a test `autoinstall.env` (blank disk, no countdown, power off on failure, test password). The working tree's `install.sh` and `packages.txt` go on it, so installer changes need no ISO rebuild.
+2. **First boot** runs the real hook on a snapshot of the working tree (untracked files included), served to the VM over HTTP, so nothing needs pushing.
+3. **Base system**: `vm/checks/base.sh`, run over SSH.
+4. **Config**: applies again and fails on any change, reboots, logs in through a test-only autologin, checks the desktop session, re-applies with it running.
 
-```
-vm/test-vm.sh [COMMAND] [OPTIONS]
-```
+Beyond that it checks a result only where a change once succeeded without landing (`check_past_bugs` in `test-vm.sh`). Add a check there only for a bug like that, not to restate what a task already guarantees.
 
-### Commands
-
-| Command | Description |
-|---|---|
-| `all` | Default. `install`, then `check`, then `config` |
-| `install` | Fresh disk and test stick, boot the stick, wait for the installer to power off, collect its logs |
-| `check` | Boot the installed disk headless and verify the base system over SSH |
-| `config` | Boot the installed disk, apply the working tree's `config/`, verify, power off. Repeatable |
-| `boot` | Boot the installed disk in a window. Changes persist until the next `install` |
-| `clean` | Delete the VM disk, firmware variables, and stick image. Logs are kept |
-
-### Options
-
-| Option | Default | Description |
-|---|---|---|
-| `--iso FILE` | `$ISO`, else newest cached | ISO to build the test stick from |
-| `--env FILE` | `installer/autoinstall.env.example` | Base env for the test stick; placeholders are filled and test overrides appended |
-| `--gui`, `--headless` | headless, except `boot` | Show or hide the VM window |
-| `--disk-size GB` | `60` | Size of the virtual target disk |
-| `--timeout MIN` | `90` | Give up on `install` after this long |
-
-### Environment
-
-| Variable | Default | Description |
-|---|---|---|
-| `OVMF_CODE`, `OVMF_VARS` | auto-detected | Firmware files (found on Arch, Debian/Ubuntu and Fedora) |
-| `VM_SSH_PORT` | `2222` | Host port forwarded to the VM's SSH |
-| `VM_GIT_PORT` | `8418` | Host port (loopback) serving the working-tree snapshot to the first-boot hook |
-| `VM_MEMORY` | `4G` | VM memory |
-| `TEST_PASSWORD` | `test` | Password of the test user |
-
-## What gets tested
-
-### Test stick (`install`)
-
-The test `autoinstall.env` is the template, filled in, with these overrides of `install.sh`'s fixed values:
-
-- `TARGET_DISK=auto` and `CONFIRM_SECONDS=0`;
-- `ON_FAILURE=poweroff`, so a failure ends the VM instead of waiting at a shell;
-- the test password hash (the test logs in over SSH with that password);
-- `CONFIG_REPO_URL` pointing at a snapshot of the working tree, served to the VM ([below](#first-boot-from-the-working-tree)).
-
-The stick is the real one: `installer/build-usb.sh` builds its image from the ISO and the test `autoinstall.env`, and the VM boots it as a USB disk. The working tree's `install.sh` and `packages.txt` go on it, and the ISO's installer hands over to that `install.sh`, so installer changes need no ISO rebuild.
-
-### Base system (`check`)
-
-- systemd reports `running` with no failed units
-- sudo works for the test user
-- hostname, full name, timezone and locale match the env
-- btrfs root on `@`; `/home`, `/var/log`, `/var/cache/pacman/pkg` and `/.snapshots` are mounted; fstab has no `subvolid=`
-- `/boot` is the vfat ESP; systemd-boot is installed with an entry and a kernel for each of `linux` and `linux-lts`
-- zram swap is active, and zswap is off on the kernel command line
-- NetworkManager, sshd and the display manager are active, and the login screen is up (a logind greeter session)
-- root is locked
-- the Wi-Fi profile has mode 600
-- the first-boot hook ran: its done marker and `/opt/llangvilla` exist. `check` waits for the hook, and stops early with its journal and the newest `apply.sh` log if it fails
-
-If a base check fails, `all` still runs the config phase and fails at the end, so one run reports both.
-
-It also saves a screenshot of the login screen to `~/.cache/llangvilla/vm/logs/screens/` (QEMU's `screendump`, needs `python3`). The VM workflow uploads it with the installer logs.
-
-### First boot from the working tree
-
-`install` commits a snapshot of the working tree (uncommitted and untracked files included, ignored ones not) into a throwaway repo, `~/.cache/llangvilla/vm/worktree-git/`. While the VM runs, the test serves it over plain HTTP on the host's loopback (port `VM_GIT_PORT`, default 8418), which the VM reaches as `10.0.2.2`. The test env points `CONFIG_REPO_URL` there, so the installed system runs the **real** hand-over on your changes: clone to `/opt/llangvilla`, `config/apply.sh` (with its `git pull`), the reboot. Nothing needs pushing first.
-
-### Config (`config`)
-
-In `all`, the first-boot hook has already applied the config, so the config phase starts at step 3 and re-applies `/opt/llangvilla`. Run on its own (`vm/test-vm.sh config`, the quick loop on an existing install), it starts at step 1:
-
-1. Copies the working tree's `config/` to `~/llangvilla-worktree` in the VM.
-2. Runs `config/apply.sh --no-pull` as root, and fails if the playbook fails.
-3. Runs it again and fails if any task reports a change.
-4. Reboots and checks that systemd reports `running` and the display manager is active, runs the checks for past silent bugs (below), then saves a screenshot of the login screen.
-5. Logs in through a **test-only autologin** (a drop-in in `/etc/plasmalogin.conf.d/` written by the test, never part of `config/`), waits for Plasma, saves a screenshot of the desktop and checks that the session has home-manager's variables, the colour scheme from `config/home/theme.json` was applied at login, plasma-manager's panel and wallpaper scripts succeeded (they need `qdbus`). It reports whether Plasma replaced home-manager's GTK files, then re-applies with the session running and fails if home-manager clashes or the GTK files aren't its own again. The autologin is removed at the end.
-
-The test checks results only where a past change succeeded without landing, which only a look at the result catches; everything else is left to the play failing. `check_past_bugs` in `vm/test-vm.sh` holds these, each with the decision it comes from: the login screen's colour scheme (decision 13), and no stale stylesheets in Colloid's Plasma style (28). Add a check there only for a bug like that, not to restate what a task already guarantees.
-
-The base-system checks above run on the VM itself: `vm/checks/base.sh`, piped to `bash -s` over SSH with the expected values as environment variables (so ShellCheck covers it too).
-
-The test shares one SSH connection for all its commands (`ControlMaster`), because the firewall rate-limits new SSH connections.
-
-## What the VM can't test
-
-The VM is wired, virtual and has no real firmware, so a pass here doesn't cover the hardware ([#37](https://github.com/cqkh42/llangvilla/issues/37) is the checklist for the first real install):
-
-- **Wi-Fi**: the live installer's `iwctl` path, and the installed system actually connecting (only the profile file is checked).
-- **The machine's firmware**: booting the stick on it, `bootctl` creating a firmware boot entry, fwupd finding real updates.
-- **The prompts**: the test stick skips the countdown and erases a blank disk; the `YES` prompt for a disk with data is never shown.
-- **A pinned `TARGET_DISK`**: the test uses `auto`.
-- **Real hardware under Plasma**: the GPU at the monitor's resolution, audio, Bluetooth, SMART on a real disk.
-- **Timing**: first boot's Nix download on a home connection.
-
-## Workflows
-
-| Change | Run |
-|---|---|
-| `install.sh` or `installer/packages.txt` | `vm/test-vm.sh` |
-| `config/` | `vm/test-vm.sh config` on an existing install, then `vm/test-vm.sh boot`. Run the full `vm/test-vm.sh` before merging |
-| The first-boot hook | `vm/test-vm.sh` (the hook runs on the working tree by default) |
-
-## Files
-
-All under `~/.cache/llangvilla/vm/`, except the test stick's image, `~/.cache/llangvilla/stick.img`:
-
-| Path | Contents |
-|---|---|
-| `disk.qcow2`, `OVMF_VARS.fd` | Installed VM disk and its UEFI variables |
-| `autoinstall.env` | The test stick's env (mode 600) |
-| `askpass` | Hands the test password to `ssh` |
-| `logs/<timestamp>/` | Installer logs copied from the test stick |
+It can't test Wi-Fi, the real firmware, the `YES` prompt, a pinned `TARGET_DISK`, the real GPU, audio or Bluetooth, or first boot's timing on a home connection ([#37](https://github.com/cqkh42/llangvilla/issues/37)).
 
 ## CI
 
-`.github/workflows/vm-test.yml` builds the ISO and runs `vm/test-vm.sh all` on a GitHub runner with KVM. It runs on every pull request into `main`, where it is a required check: a release from `develop`, whatever it changes ([maintenance: Releases](../docs/maintenance.md#releases)). Also every Monday on `main` to catch breakage from Arch's rolling updates, and on demand on any branch: Actions tab → **VM install test**. Every run includes the real first-boot hook on the branch being tested. Installer logs are uploaded as an artifact.
+`.github/workflows/vm-test.yml` runs `vm/test-vm.sh all` on every PR into `main` (a required check), every Monday on `main` to catch Arch breakage, and on demand on any branch (Actions → **VM install test**). It uploads the installer logs and screenshots.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
+| Symptom | Fix |
 |---|---|
-| `The installer left no status` | It stopped before finding the test stick, or is waiting at a prompt. Re-run with `--gui` |
-| Very slow, `/dev/kvm is not usable` warning | Join the `kvm` group (see [Requirements](#requirements)) |
-| `No ISO found` | Build one with `installer/build-usb.sh`, or pass `--iso` |
-| `config/apply.sh failed` | The playbook output is shown above. Inspect with `vm/test-vm.sh boot` (SSH: `ssh -p 2222 jack@127.0.0.1`) |
-| `The second run changed things` | A task isn't idempotent; the changed tasks are listed ([writing tasks](../config/README.md#writing-tasks)) |
-| `Could not serve the snapshot on port 8418` | Something else uses the port: set `VM_GIT_PORT` |
-| `An SSH command timed out after N s: …` | A command on the VM hung (or a step needs a longer limit: `ssh_limit=SECONDS` before the call in `vm/test-vm.sh`). Each SSH command has a limit, 5 minutes unless set longer (applies: 40), so a hang fails its step in minutes. Look around with `vm/test-vm.sh boot` |
-| `The first-boot hook did not finish within 25 minutes` | It's still running or stuck; its journal and the newest `apply.sh` log are shown above |
-| `The first-boot hook failed` | Its journal and the newest `apply.sh` log are shown above. Look around with `vm/test-vm.sh boot` |
+| `The installer left no status` | It's waiting at a prompt or didn't find the stick: re-run with `--gui` |
+| `The second run changed things` | A task isn't idempotent; the changed tasks are listed |
+| `An SSH command timed out` | A command on the VM hung, or the step needs `ssh_limit=SECONDS`. Look with `vm/test-vm.sh boot` (`ssh -p 2222 jack@127.0.0.1`) |
+| `Could not serve the snapshot on port 8418` | Set `VM_GIT_PORT` |

@@ -7,7 +7,7 @@ name: VM install test
 # main (a develop -> main release, whatever it changes) and is a required check
 # there; not on pull requests into develop. Also weekly on main, because Arch is a
 # rolling release and can break the installer without any commit here, and on
-# demand from the Actions tab, on any branch (docs/maintenance.md, Releases).
+# demand from the Actions tab, on any branch.
 on:
   pull_request:
     branches: [main]

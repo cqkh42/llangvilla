@@ -1,96 +1,77 @@
 # llangvilla
 
-Configuration for the home network. Currently one machine: a Dell OptiPlex desktop (`optiplex`) running Arch Linux with KDE Plasma.
+Configuration for one machine: a Dell OptiPlex desktop (`optiplex`) running Arch Linux with KDE Plasma. What it should look like is in [`docs/design.md`](docs/design.md).
 
-## Overview
+| Part | What | Runs |
+|---|---|---|
+| [`installer/`](installer/README.md) | A USB stick that wipes the machine and installs a clean base system | On a reinstall |
+| [`config/`](config/README.md) | `apply.sh`: Ansible for the system, then Nix home-manager for the user's home | On first boot, then by hand |
+| [`vm/`](vm/README.md) | Runs both from the working tree in a QEMU VM | Before changes reach the machine |
 
-The repository has three independent parts:
+The only link between installer and config is the first-boot hook: the new system clones this repo to `/opt/llangvilla` and runs `config/apply.sh` once, before the login screen. The installer knows nothing about Ansible, and the config relies on the base packages (`installer/packages.txt`), not on installer settings. A package goes in the base only if the machine needs it to boot to a usable desktop.
 
-| Part | Directory | Purpose | Runs |
-|---|---|---|---|
-| Installer | [`installer/`](installer/README.md) | USB stick that wipes the machine and installs a clean base system | On a reinstall |
-| Config | [`config/`](config/README.md) | Personalises the installed system: apps, theming, settings. Ansible for the system, then Nix home-manager for the user's home | On first boot, then whenever the config changes |
-| VM | [`vm/`](vm/README.md) | Runs the installer and the config from the working tree in a QEMU VM | Before changes reach the real machine |
+The repo is public: first boot clones it without credentials. Secrets (Wi-Fi, the password hash) live only in your ignored `installer/autoinstall.env` and on the stick.
 
-```mermaid
-flowchart LR
-    subgraph installer["installer/"]
-        A[build-usb.sh] --> B[USB stick] --> C[install.sh] --> D[base system]
-    end
-    subgraph config["config/"]
-        E[apply.sh] --> F[Ansible playbook] --> I[home-manager]
-    end
-    D -- "first-boot hook<br/>(clone + run once)" --> E
-    G([manual re-run]) --> E
-    subgraph vm["vm/"]
-        H[test-vm.sh] -.-> C
-        H -.-> E
-    end
-```
+## Checks
 
-## Quick start
-
-Reinstall the machine from scratch:
-
-```bash
-cp installer/autoinstall.env.example installer/autoinstall.env
-nano installer/autoinstall.env                              # fill in Wi-Fi and password hash
-installer/build-usb.sh installer/autoinstall.env /dev/sdX   # build the stick
-# boot the machine from the stick; it installs and powers off
-```
-
-Apply a config change to the running machine:
-
-```bash
-sudo /opt/llangvilla/config/apply.sh
-```
-
-Try a change in a VM first:
-
-```bash
-vm/test-vm.sh            # full install + config from the working tree
-vm/test-vm.sh config     # re-apply config/ to an existing test install
-vm/test-vm.sh boot       # open the VM in a window
-```
-
-## Repository layout
-
-```
-.
-├── installer/        part 1: ISO build, USB stick, install.sh, base package list
-├── config/           part 2: apply.sh, the Ansible playbook, the home-manager flake
-├── vm/               part 3: the VM test
-├── docs/             design.md (what it should be), decisions.md (what was decided, and why), maintenance.md (routine tasks, recovery)
-├── Makefile          every check: make lint, make vm
-└── .github/          CI (lint on every push; VM test on releases, weekly), Dependabot, upstream check
-```
-
-Each part's README has its own layout: [installer](installer/README.md#how-it-works), [config](config/README.md#layout), [vm](vm/README.md).
-
-## How the parts connect
-
-The installer and the config share one interface, the **[first-boot hook](installer/README.md#first-boot-hook)**: on first boot the new system clones this repository to `/opt/llangvilla` and runs `config/apply.sh` once, before the login screen starts. After that the installer is out of the picture; the checkout stays, and `apply.sh` is re-run by hand.
-
-Rules that keep the parts independent:
-
-- The installer knows the repository URL and the entrypoint path, nothing about Ansible.
-- The config relies on the base system from `installer/packages.txt`, not on installer settings. Values such as the user name live in the config's own variables.
-- A package goes in the base only if the machine needs it to boot to a usable desktop. Everything else goes in the config. See [`config/README.md`](config/README.md#what-goes-in-the-config).
-
-## Development
-
-All checks are `make` targets, used by CI too (`.github/workflows/lint.yml`). This table is their reference:
+The `Makefile` is the one copy of the checks; CI runs the same targets. Install the linters at CI's versions with `pip install -r .github/lint/requirements.txt`.
 
 | Target | Checks |
 |---|---|
-| `make lint` | Everything below that needs no VM |
-| `make lint-shell` | ShellCheck on every script, including the Ansible roles' scripts |
+| `make lint` | All of the below but the VM |
+| `make lint-shell` | ShellCheck on every script |
 | `make lint-yaml`, `make lint-ansible` | yamllint; ansible-lint and a playbook syntax check |
-| `make lint-nix` | `nix flake check` (which builds the home configuration) and nixfmt |
-| `make lint-docs` | Relative links and `#section` anchors in the Markdown files |
-| `make vm`, `make vm-config` | The VM test: everything, or re-apply `config/` to the existing test VM ([vm](vm/README.md)). CI runs it on every release PR into `main`, weekly and on demand ([releases](docs/maintenance.md#releases)) |
-| `make fmt-nix` | Formats the Nix files (what `lint-nix` checks) |
+| `make lint-nix` | `nix flake check` (builds the home configuration) and nixfmt; `make fmt-nix` formats |
+| `make vm`, `make vm-config` | The VM test, or re-apply `config/` to the existing test VM |
 
-Install the linters, at the versions CI uses, with `pip install -r .github/lint/requirements.txt`. Dependencies are bumped by Dependabot and a weekly upstream check ([maintenance: dependency bumps](docs/maintenance.md#dependency-bumps)).
+## Routine
 
-Never commit real Wi-Fi credentials, password hashes or a filled-in `autoinstall.env`. They live only in your ignored `installer/autoinstall.env` and on the USB stick (see [Security](installer/README.md#security)).
+- **Apply** after a release, and every week or two for updates: read the [Arch news](https://archlinux.org/news/) since last time, then `sudo /opt/llangvilla/config/apply.sh`. Reboot when it says the kernel was upgraded.
+- **Undo a bad upgrade** soon: only the newest 3 snapshots are kept ([config: Snapshots](config/README.md#snapshots)).
+- **Firmware**: when Discover's tray icon says so, install in Discover (or `sudo fwupdmgr update`), then reboot.
+- **Failing disk** (`plasma-disks` warns, or I/O errors): back up first ([#20](https://github.com/cqkh42/llangvilla/issues/20)), replace the disk, reinstall.
+- **Failed first boot** (errors on the console, no reboot, stock Plasma at login): `journalctl -u llangvilla-firstboot.service -b`, fix, reboot to retry.
+- **Refresh the stick** every few months: `installer/build-usb.sh --rebuild installer/autoinstall.env /dev/sdX`.
+
+## Releases
+
+`main` is what the machine runs: `/opt/llangvilla` is a clone of it, and `apply.sh` pulls it. Every commit on `main` is a release. Work goes to `develop`; a release merges `develop` into `main`.
+
+| Branch | Takes | Merge method | Required checks |
+|---|---|---|---|
+| `develop` | A PR from a work branch (or Dependabot) | Squash | Lint: `shellcheck`, `config`, `home` |
+| `main` | A PR from `develop` only | Merge commit | Lint, and `vm-install` (the VM test, about 20 minutes) |
+
+Neither branch takes a direct push or a force push, and nobody can bypass the checks.
+
+1. **Work:** branch from `develop`, open a PR into `develop`, squash-merge it once lint is green. To try the VM test on a branch early, start **VM install test** from the Actions tab on it.
+2. **Release:** open a PR from `develop` into `main` (Pull requests → New, base `main`, compare `develop`). The VM test runs on it, whatever changed. Merge it with **Create a merge commit** once it is green, never squash: a squash gives `main` a commit `develop` doesn't have, and the next release conflicts.
+3. **Apply** on the machine: `sudo /opt/llangvilla/config/apply.sh` ([Routine](#routine)).
+
+A fix is a release too: it goes into `develop` and then to `main`, with the VM test. Nothing goes into `main` from any other branch, so `main` never needs merging back into `develop`. If the VM test fails because of Arch rather than the release, fix the test or the config on `develop` first; there is no way round it.
+
+The branch rules are two rulesets (Settings → Rules) and the merge methods are allowed under Settings → General; neither is in the repo.
+
+## Dependency bumps
+
+| Dependency | Bumped by | Merged |
+|---|---|---|
+| GitHub Actions | Dependabot, weekly (Sundays), into `develop` | Automatically, once lint passes |
+| The linters (`.github/lint/requirements.txt`) | Dependabot, weekly, into `develop` | Automatically, once lint passes |
+| nixpkgs, home-manager, plasma-manager (`config/home/flake.lock`) | Dependabot, weekly, into `develop` | Automatically, once lint passes; the VM test checks it in the next release |
+| Colloid themes (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new commit, weekly | **By hand**: paste the commit, open a PR into `develop` |
+| Phinger cursors (`config/ansible/roles/theme/defaults/main.yml`) | The upstream check opens an issue with the new tag and its archive's SHA-256, weekly | **By hand**: paste both, open a PR into `develop` |
+| Arch packages, the ISO's `archlinux` image | Not pinned (rolling) | The weekly VM test catches breakage; snapshots are the undo |
+
+Dependabot is configured in `.github/dependabot.yml`, the merging in `.github/workflows/dependabot-automerge.yml`, the upstream check in `.github/workflows/upstream-check.yml` (run it by hand from the Actions tab).
+
+When the weekly VM test fails on `main` with nothing changed here, Arch changed something: read the log, reproduce with `make vm`, and often just wait a few days.
+
+## Reinstalling
+
+Everything but `/home` comes back from the repo. **Back up `/home` by hand first**: the installer wipes the disk, and there are no automatic backups yet ([#20](https://github.com/cqkh42/llangvilla/issues/20)).
+
+1. Build a stick and boot it ([installer](installer/README.md)). It installs, powers off, and on the next boot applies the config and reboots once.
+2. Restore `/home` (without `~/.cache`), then `sudo /opt/llangvilla/config/apply.sh` so home-manager takes its files back.
+3. `gh auth login` (GitHub.com, HTTPS, browser): pushes fail until you do.
+4. Check `systemctl --failed` is empty.

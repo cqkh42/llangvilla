@@ -1,267 +1,94 @@
 # config
 
-Personalises an installed machine: apps, fonts, the Colloid theme, the login screen's look, the avatar and system tweaks. It runs once on first boot through the installer's [first-boot hook](../installer/README.md#first-boot-hook), then again whenever the config changes. No USB stick or reinstall is needed.
-
-It is an Ansible playbook behind a single entrypoint, `apply.sh`. Ansible owns the system; near the end it runs Nix home-manager, which owns the user's home: the Plasma layout and settings, GTK, git, the shell and the terminal. Its last role then makes zsh the login shell. See [User layer](#user-layer).
-
-## Quick start
-
-```bash
-sudo /opt/llangvilla/config/apply.sh   # pull, upgrade, apply
-```
-
-To change the config, see [Making a change](#making-a-change).
+Personalises an installed machine. `apply.sh` runs the Ansible playbook, which owns the system; near the end it runs home-manager, which owns the user's home; its last role makes zsh the login shell. First boot runs it once; after that, run it by hand.
 
 ## Usage
 
 ```
-apply.sh [--no-pull] [-- ANSIBLE-PLAYBOOK-ARGS...]
+sudo /opt/llangvilla/config/apply.sh [--no-pull] [-- ANSIBLE-PLAYBOOK-ARGS...]
 ```
 
-Run as root. `apply.sh` does the following:
+It pulls (unless `--no-pull`) and re-runs the new `apply.sh`, takes a [snapshot](#snapshots), upgrades the whole system with `pacman -Syu` (installing against a stale database is a partial upgrade on Arch), then runs `ansible/site.yml`. Arguments after `--` go to `ansible-playbook`, e.g. `-- --tags theme` (each role is tagged with its name) or `-- -v`. It never reboots: it says when the kernel was upgraded. At first boot its output is in `journalctl -u llangvilla-firstboot.service`.
 
-1. Unless `--no-pull`: if its directory is in a git checkout, runs `git pull --ff-only` and re-runs the updated `apply.sh`.
-2. Takes a [snapshot](#snapshots), then upgrades the whole system with `pacman -Syu`, installing `ansible` if it's missing. On Arch, installing packages against a stale package database is a partial upgrade, which can break the system, so every run starts from a current one. If the running kernel was upgraded, it says to reboot when convenient; it never reboots itself.
-3. Runs `ansible-playbook site.yml` from `config/ansible/`, passing any arguments after `--`.
-
-Only one run at a time: a second `apply.sh` while one is running exits with `Another apply.sh is already running`.
-
-Output goes to the terminal; at first boot, to the journal (`journalctl -u llangvilla-firstboot.service`). A pacman lock left by a run that was cut off (a power cut, say) is removed when no pacman is running, so the next run can start.
-
-| Option | Effect |
-|---|---|
-| `--no-pull` | Apply the files as they are. Used by the VM test and for local edits |
-| `-- ARGS` | Passed to `ansible-playbook`, e.g. `-- --tags user_avatar`, `-- -v`, `-- --diff`. Each role has a tag of its own name |
-| `-h`, `--help` | Show usage |
-
-| Exit status | Meaning |
-|---|---|
-| `0` | Applied successfully |
-| non-zero | `git pull`, the snapshot, the system upgrade or the playbook failed. The output says which |
-
-### Where it runs
-
-| Context | Invoked by | Checkout |
-|---|---|---|
-| First boot | `llangvilla-firstboot.service` (once, before the login screen) | `/opt/llangvilla`, cloned by the hook |
-| Later updates | You: `sudo /opt/llangvilla/config/apply.sh` | `/opt/llangvilla` |
-| VM test | the first-boot hook, then `vm/test-vm.sh` (with `--no-pull`) | `/opt/llangvilla`, cloned from a snapshot of the working tree; `vm/test-vm.sh config` uses `~/llangvilla-worktree` |
-
-A machine installed before `config/` existed has no `/opt/llangvilla`. Create it once, as root:
-
-```bash
-git clone https://github.com/cqkh42/llangvilla.git /opt/llangvilla
-/opt/llangvilla/config/apply.sh
-```
+A machine installed without the hook: `git clone https://github.com/cqkh42/llangvilla.git /opt/llangvilla` as root, then run it.
 
 ## Layout
 
 ```
 config/
-├── apply.sh                       entrypoint
-├── assets/                        the wallpaper (SVG source, 3840×2160 render) and the avatar
-├── home/                          the user layer: a Nix flake for home-manager
-│   ├── flake.nix, flake.lock      inputs (nixpkgs, home-manager, plasma-manager), pinned by the lock
-│   ├── home.nix                   settings every user gets
-│   ├── theme.json                 the look: theme names, fonts, wallpaper (read by Nix and Ansible)
-│   ├── host.json                  the machine: login user, keyboard layout, mirror countries, weather place (likewise)
-│   └── modules/                   plasma.nix (the Mac layout), gtk.nix, firefox.nix, apps.nix (☰ menus), git.nix, gh.nix, shell.nix, terminal.nix
+├── apply.sh
+├── assets/            wallpaper and avatar
+├── home/              the user layer: a home-manager flake
+│   ├── theme.json     the look (read by Nix and Ansible)
+│   ├── host.json      the machine: user, keyboard, mirror countries, weather place
+│   └── modules/       plasma, gtk, firefox, apps, git, gh, shell, terminal
 └── ansible/
-    ├── ansible.cfg                inventory = inventory.ini
-    ├── inventory.ini              optiplex, ansible_connection=local
-    ├── requirements.yml           collections, for linting only
-    ├── site.yml                   checks the user exists, then runs the roles (one tag per role)
-    └── roles/
-        ├── packages/              apps, tools and fonts
-        ├── mirrors/               reflector: UK HTTPS mirrors, refreshed weekly
-        ├── boot/                  kernel command line of every boot entry (zswap off)
-        ├── firewall/              ufw: incoming blocked, outgoing allowed, SSH rate-limited
-        ├── theme/                 Colloid dark, system-wide, pinned to exact commits
-        ├── login_screen/          Plasma Login Manager: wallpaper, colours, icons, cursor, font
-        ├── user_avatar/           user avatar, through AccountsService
-        ├── nix/                   Nix from pacman, daemon socket, flakes
-        ├── housekeeping/          timers: package cache, btrfs scrub
-        ├── home_manager/          runs home-manager switch as the user
-        └── login_shell/           zsh from pacman as the login user's shell (after home_manager)
+    ├── site.yml       checks the user exists, then runs the roles in order
+    └── roles/         packages, mirrors, boot, firewall, theme, login_screen,
+                       user_avatar, nix, housekeeping, home_manager, login_shell
 ```
 
-## Variables
-
-| Variable | Defined in | Default | Description |
-|---|---|---|---|
-| `host` | `site.yml`, from `config/home/host.json` | `jack`, `gb`, `[GB]`, Tur Langton | The machine's facts, shared with the user layer: login user, keyboard layout, mirror countries, and the top bar's weather place (as BBC Weather names it, with its BBC location id: the number in a bbc.co.uk/weather/… link). Change them there |
-| `user_name` | `site.yml`, `host.user` | `jack` | Login user. Must match `USER_NAME` from the installer; the playbook fails if the user doesn't exist. The flake's `homeConfigurations` entry is named from the same file |
-| `firewall_ssh_port` | `roles/firewall/defaults/main.yml` | `22` | SSH's port, allowed through the firewall with a rate limit (6 new connections in 30 s per address) |
-| `packages_install` | `roles/packages/defaults/main.yml` | kate, ark, firefox and its Plasma integration, spectacle, the system monitor, vim, htop, btop, man pages, media codecs, base-devel, Inter, JetBrains Mono Nerd Font | Installed with pacman |
-| `packages_remove` | `roles/packages/defaults/main.yml` | `[]` | Removed with pacman, with the dependencies only they needed ([Removing things](#removing-things)) |
-| `mirrors_countries`, `mirrors_latest` | `roles/mirrors/defaults/main.yml` | `host.mirrorCountries`, `10` | reflector's mirror choice: the 10 most recently synced HTTPS mirrors in those countries, sorted by speed, written to `/etc/pacman.d/mirrorlist` weekly |
-| `theme_colloid_*_version` | `roles/theme/defaults/main.yml` | pinned commits | The Colloid KDE, icon and GTK themes. Change a commit to upgrade that theme ([Themes](#themes)) |
-| `look` | `site.yml`, from `config/home/theme.json` | Colloid dark, Phinger light 24 px cursor, Inter 10, Seafront | The look, shared by the login screen (Ansible) and the desktop and GTK (`config/home`). Change it there, not in a role |
-| `login_screen_color_scheme`, `_icon_theme`, `_cursor_theme`, `_cursor_size`, `_font` | `roles/login_screen/defaults/main.yml` | from `look` | The login screen's look |
-| `user_avatar_src` | `roles/user_avatar/defaults/main.yml` | `assets/avatar.png` | The login user's picture, on the login screen and in Plasma |
-| `login_screen_wallpaper_*` | `roles/login_screen/defaults/main.yml` | `assets/seafront-3840x2160.jpg`; name and size from `look` | Installed as the `Seafront` wallpaper package, used by the login screen, and by the desktop and lock screen (`config/home/modules/plasma.nix`) |
-| `home_manager_flake_dir` | `roles/home_manager/defaults/main.yml` | `config/home` next to the playbook | The flake to apply |
-| `login_screen_config_file` | `roles/login_screen/defaults/main.yml` | `/etc/plasmalogin.conf.d/10-llangvilla.conf` | Where the wallpaper setting goes |
+Each role's defaults and comments say what it does.
 
 ## User layer
 
-`config/home/` is a Nix flake for [home-manager](https://github.com/nix-community/home-manager), which owns everything in the user's home. The `home_manager` role applies it as the user:
+`config/home` is applied as the user with `home-manager switch -b backup`, from a `path:` flake reference (the checkout is root's, and the VM copies it without `.git`).
 
-```bash
-nix run path:config/home#home-manager -- switch -b backup --flake path:config/home#<user>   # user from host.json
-```
-
-- **Pinned.** `flake.lock` fixes nixpkgs, home-manager and plasma-manager. Nothing changes until you run `nix flake update` in `config/home`, test in the VM and commit the new lock.
-- **`path:`, not git.** The checkout in `/opt/llangvilla` belongs to root and the VM test copies `config/` without `.git`; a `path:` reference works for both.
-- **Existing files are backed up once.** `-b backup` moves a file home-manager would replace to `*.backup` (the stock `~/.bashrc` becomes `~/.bashrc.backup`). A later clash on the same file replaces that backup instead of failing the switch (`HOME_MANAGER_BACKUP_OVERWRITE`), so edit dotfiles in the repo, not on the machine. The three GTK files are overwritten without any backup, since Plasma's GTK sync may rewrite them (`gtk.nix`).
-- **First run is slow.** It fetches nixpkgs and downloads from cache.nixos.org, which first boot waits for (it has no time limit). Later runs take seconds.
-- **Reported as changed** only when the switch produces a new generation, so the second-run check still works.
-- **Plasma in two steps.** [plasma-manager](https://github.com/nix-community/plasma-manager) writes the settings files during the switch (fonts, window buttons, menu bars). The colour scheme, icons, cursor, wallpaper and panels need a running Plasma, so its autostart entry applies them at the next login. The wallpaper and panels go through Plasma desktop scripts, which plasma-manager runs with a bare `qdbus`; Arch only names it `qdbus6`, so the role installs `qt6-tools` and links `/usr/local/bin/qdbus` (without it the desktop keeps Plasma's default panel and wallpaper). A script that failed runs again at each login until it succeeds. With `overrideConfig = true` the repo always wins: changes made in System Settings are reset on the next apply.
-- **No dconf.** home-manager's dconf writes need a D-Bus session during the switch, which first boot doesn't have; on Plasma, GTK 4 apps get the dark preference from KDE's portal instead.
-
-| Module | Sets |
-|---|---|
-| `plasma.nix` | Colloid dark (style, colours, decorations), Papirus icons, Phinger cursor, Breeze widgets, buttons on the left, Inter / JetBrains Mono, top bar (Arch-logo launcher, tray without Brightness & Color, clock), floating dock that moves out of the way, KRunner on Meta+Space, wallpaper on desktop and lock screen |
-| `gtk.nix` | GTK 3/4 theme, icons, cursor and font to match |
-| `firefox.nix` | Firefox's profile (`~/.config/mozilla/firefox/<user>`, named after `host.json`'s user): Colloid's Firefox theme, dark, tabs in the title bar, KDE file dialogs |
-| `apps.nix` | Menu bars off in Dolphin, Kate, Ark and Konsole (☰ menus; Ctrl+M brings one back) |
-| `git.nix` | Git identity (GitHub's noreply address) and behaviour; `~/.config/git/local`, untracked, for anything private; delta for diffs, logs and blame |
-| `gh.nix` | GitHub CLI over HTTPS, and git's credential helper for github.com (sign in once with `gh auth login`) |
-| `shell.nix` | zsh (config only; the package and login shell are the `login_shell` role's), Starship's prompt, fzf, eza, bat (and man pages), fd, ripgrep, zoxide, fastfetch in new Konsole tabs, shared aliases, `EDITOR`; bash as a fallback |
-| `terminal.nix` | Konsole: the `ColloidDark` colour scheme (Colloid's palette) and the default profile |
-
-What goes where:
-
-| Comes from | What | Why |
-|---|---|---|
-| pacman (Ansible) | GUI apps, themes, fonts, anything that plugs into Plasma or Qt | Nix GUI apps need nixGL on Arch; Nix Qt plugins can't load into Arch's Qt; system users (the login screen) can't see the Nix profile |
-| Nix (home-manager) | Dotfiles, settings, command-line tools | Declarative, pinned, roll back with `home-manager generations` |
-
-To add something, add a module under `modules/`, import it from `home.nix`, then follow [Making a change](#making-a-change) (`make fmt-nix` formats it).
-
-## Themes
-
-The `theme` role installs Colloid dark, the Papirus icons and the Phinger cursors into `/usr/share`, so the login screen, which runs as a system user, can use it as well. Choosing it for your own session is the user layer's job (`config/home/modules/plasma.nix`, `gtk.nix` and `firefox.nix`).
-
-| Part | From | Installed as |
-|---|---|---|
-| Plasma style, window decorations, colour scheme | [Colloid-kde](https://github.com/vinceliuice/Colloid-kde) | `Colloid-dark`, `ColloidDark` |
-| Icons | [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (Arch's `papirus-icon-theme`) | `Papirus-Dark` (and `Papirus`, `Papirus-Light`) |
-| Cursors | [Phinger cursors](https://github.com/phisch/phinger-cursors) (release archive, SHA-256 checked) | `phinger-cursors-light` |
-| GTK 3/4 theme | [Colloid-gtk-theme](https://github.com/vinceliuice/Colloid-gtk-theme) | `Colloid-Dark` (built with `sassc`) |
-| Firefox theme | Colloid-gtk-theme's `src/other/firefox/chrome` (userChrome CSS) | `/usr/share/llangvilla/firefox-chrome` (`theme.json`'s `firefoxChrome`), linked as the profile's `chrome/` |
-| Global Theme | Ours: the parts above with Breeze widgets, Colloid's previews | `org.llangvilla.colloid-dark` ("Colloid Dark") |
-
-Which installed theme, icons, cursor, fonts and wallpaper are *used* is set in one place, `config/home/theme.json`: the login screen (`login_screen` role) and the desktop and GTK apps (`plasma.nix`, `gtk.nix`) all read it, so they can't drift apart. It lives in `config/home` because the Nix flake can only read files inside its own directory.
-
-Each Colloid theme is pinned to a commit in `roles/theme/defaults/main.yml`, and Phinger to a release tag and its archive's SHA-256. The role checks out or downloads each under `/var/lib/llangvilla/src/` and installs it. The Plasma, GTK and cursor installs run once per pinned version; a stamp in `/var/lib/llangvilla/stamps/` records it. To upgrade, set a newer commit (a release tag's commit where there is one), run `vm/test-vm.sh config`, then apply. The weekly upstream check opens an issue with the commit to paste when there's a newer one ([dependency bumps](../docs/maintenance.md#dependency-bumps)).
-
-Colloid's own Global Theme (look-and-feel package) is not installed: its defaults name Kvantum as the widget style, and Kvantum is not used. The role writes a Global Theme of its own instead, from `theme.json` (`roles/theme/templates/look-and-feel-defaults.j2`). `plasma.nix` still selects each part individually, and makes this Global Theme the current one and Plasma's default for both light and dark, so the tray's light/dark switch stays on Colloid. It has no layout, so applying it in System Settings leaves the panels alone.
-
-The Plasma style isn't copied as-is: `roles/theme/files/install-plasma-style.py` removes stale colour stylesheets from Colloid's SVGs, which otherwise keep the panel, dock and tray light whatever the colour scheme. It also leaves out Colloid's style icons (thin line icons that would win over the icon theme), so the tray draws Papirus's. It runs once per pinned commit, like the icon and GTK installers.
-
-The top bar uses Plasma's own translucent panel setting (`opacity` in `plasma.nix`), and KWin's blur effect blurs what's behind it.
+- **What goes where:** GUI apps, themes, fonts and anything Plasma or Qt loads come from pacman (Ansible): Nix GUI apps need nixGL on Arch, Nix Qt plugins can't load into Arch's Qt, and the login screen can't see the Nix profile. Dotfiles, settings and command-line tools come from Nix.
+- **Pinned** by `flake.lock`; Dependabot bumps it weekly.
+- **Edit dotfiles in the repo, not on the machine:** a clashing file is moved to `*.backup`, and a second clash replaces that backup.
+- **Plasma in two steps:** plasma-manager writes settings files during the switch; colours, icons, cursor, wallpaper and panels are applied at the next login. `overrideConfig` is on, so the repo wins over System Settings.
+- To add a module, put it in `modules/`, import it from `home.nix`, `make fmt-nix`.
 
 ## Snapshots
 
-Before every upgrade, including first boot's, `apply.sh` takes a read-only btrfs snapshot of `/` as `/.snapshots/before-upgrade-<date>-<time>` and keeps the newest 3. They are the undo for a bad Arch upgrade: re-applying the config, or reinstalling, would install the same broken packages again.
+Before every upgrade `apply.sh` takes a read-only snapshot of `/` as `/.snapshots/before-upgrade-<time>` and keeps the newest 3, so roll back soon after a bad upgrade. Not covered: `/home`, `/var/log`, the package cache and `/boot`.
 
-- **Covered:** `/` (the system, `/etc`, `/usr`, `/var` apart from the next item).
-- **Not covered:** `/home`, `/var/log` and `/var/cache/pacman/pkg` (separate subvolumes), and `/boot` (FAT, see the kernel step below). Nor a `pacman -Syu` you run by hand: upgrade with `apply.sh`.
-- **Skipped** with a note if `/` isn't btrfs or `/.snapshots` isn't a subvolume (a machine not set up by the installer).
-- **If an upgrade broke something, roll back soon.** Each `apply.sh` run takes a new snapshot and drops the oldest, so after three more runs the good one is gone.
+One file or package: copy it from the snapshot, or `sudo pacman -U /var/cache/pacman/pkg/<name>-<old version>-*.pkg.tar.zst`.
 
-List them with `sudo ls /.snapshots/`. To see what changed, compare a directory, e.g. `sudo diff -rq /.snapshots/before-upgrade-<…>/etc /etc`.
-
-### Undo one file or one package
+The whole system, from the running machine or the live stick:
 
 ```bash
-sudo cp -a /.snapshots/before-upgrade-<…>/etc/some.conf /etc/some.conf      # a file
-sudo pacman -U /var/cache/pacman/pkg/<name>-<old version>-*.pkg.tar.zst     # a package (the cache keeps old versions)
+sudo mount -o subvolid=5 "$(findmnt -nvo SOURCE /)" /mnt
+sudo mv /mnt/@ /mnt/@broken
+sudo btrfs subvolume snapshot /mnt/@.snapshots/before-upgrade-<…> /mnt/@
+sudo umount /mnt && sudo reboot
 ```
 
-### Roll the whole system back
-
-From the running system (or the live stick, mounting the root partition instead):
-
-```bash
-sudo mount -o subvolid=5 "$(findmnt -nvo SOURCE /)" /mnt            # the btrfs top level
-sudo mv /mnt/@ /mnt/@broken                                         # keep the broken system for now
-sudo btrfs subvolume snapshot /mnt/@.snapshots/before-upgrade-<…> /mnt/@   # a writable copy becomes /
-sudo umount /mnt
-sudo reboot
-```
-
-The boot entry names the root subvolume (`rootflags=subvol=@`), so the new `@` is used from the next boot. Tools that switch btrfs's *default* subvolume, like `snapper rollback`, have no effect with this layout.
-
-**Then fix the kernel.** `/boot` isn't in the snapshot, so it still holds the newer kernel while `/usr/lib/modules` is back to the old one: hardware that needs a module not yet loaded may not work. Reinstall the snapshot's kernel versions from the package cache, then reboot again:
-
-```bash
-sudo pacman -S linux linux-lts
-sudo reboot
-```
-
-Once everything works, delete the broken system: mount the top level as above, `sudo btrfs subvolume delete /mnt/@broken`, unmount.
-
-## Housekeeping
-
-Timers that keep the machine tidy; nothing runs during an apply.
-
-| Timer | From | When | Does |
-|---|---|---|---|
-| `paccache.timer` | `housekeeping` role | Weekly | Keeps the last 3 versions of each package in `/var/cache/pacman/pkg/` (enough to downgrade from) |
-| `btrfs-scrub@-.timer` | `housekeeping` role | Monthly | btrfs-progs' own scrub of `/`: reads every block and checks its checksum. The result is in `journalctl -u btrfs-scrub@-.service` |
-| `home-manager-auto-expire.timer` | `config/home/home.nix` (a user timer) | Weekly | Deletes home-manager generations older than 30 days (the user layer can be rolled back this far), then unused Nix store paths |
-
-Warnings come from Plasma itself: `plasma-disks` notifies when a disk's SMART health says it is failing, and Discover's tray icon when fwupd finds firmware updates (Discover has no PackageKit, so it can't touch Arch packages).
-
-## What goes in the config
-
-| Goes in | Examples | Why |
-|---|---|---|
-| Base (`installer/packages.txt`) | Plasma, Plasma Login Manager, drivers, audio, Bluetooth, NetworkManager | Needed to boot to a usable desktop; changes only on reinstall |
-| Config (this directory) | Apps, themes, settings, anything you expect to change | Applies to the running machine with `apply.sh` |
-
-The config may rely on the base: a role that themes the login screen checks that Plasma Login Manager is installed instead of installing it. It must not depend on installer settings; machine values such as the user name belong in `config/home/host.json`.
+The boot entry names `subvol=@`, so the new `@` is used (`snapper rollback` would do nothing here). `/boot` still has the newer kernel, so then `sudo pacman -S linux linux-lts` and reboot again. Once all works, delete `@broken` the same way.
 
 ## Writing tasks
 
-The first run happens before the login screen starts, and every run is as root. Tasks must:
+The first run is before the login screen, and every run is as root. Tasks must:
 
-- **Not restart or start `plasmalogin`/`display-manager`**, including from handlers. At first boot the login screen waits for this run, so first boot would hang for good (it has no time limit). Write the config file; the display manager reads it on start. Use `systemctl restart --no-block` if something must be triggered.
-- **Not reboot.** The hook reboots once after a successful run. A reboot mid-run skips the done marker, so the hook would run again.
-- **Not need a desktop session.** No user dconf, user systemd units, `loginctl`, or `kwriteconfig6` against a running session. Writing files under `/etc` or `/home/{{ user_name }}/.config` is fine.
-- **Be idempotent.** A second run must report `changed=0`; `vm/test-vm.sh config` fails otherwise.
-- **Put user-level settings in `config/home`** (home-manager), not in Ansible. For the rare user-level Ansible task, use `become: true` and `become_user: "{{ user_name }}"`.
-- **Open a port in the role that adds the service**, with `community.general.ufw`. The firewall role blocks everything else incoming.
-- **Use `community.general.pacman`** for packages, without `update_cache`: `apply.sh` has already done a full upgrade. Arch package names differ from other distros (`openssh`, `python-*`, `base-devel`). AUR packages need a helper (`paru`, `yay`) run as a normal user, never root.
-- **Put Plasma Login Manager settings in `/etc/plasmalogin.conf.d/*.conf`**, not `/etc/plasmalogin.conf`.
+- **Never restart `plasmalogin`/`display-manager`**, handlers included: first boot would hang for good. Write the config file; it's read on start.
+- **Never reboot.** The hook reboots once after success.
+- **Not need a desktop session:** no dconf, user units, `loginctl` or `kwriteconfig6` against a session.
+- **Be idempotent:** the VM test fails if the second run reports a change.
+- **Put user settings in `config/home`**, not Ansible.
+- **Open a port in the role that adds the service** (`community.general.ufw`); everything else incoming is blocked.
+- **Use `community.general.pacman` without `update_cache`**: `apply.sh` has upgraded already. No AUR without a helper run as the user.
+- Check mode isn't supported: try a change in the VM.
 
 ## Removing things
 
-The config doesn't notice what it no longer mentions: taking a package, a file or a role out leaves it on the machine. To remove a package (also one from `installer/packages.txt`), move it to `packages_remove`, apply, then empty the list. For anything else, add a `state: absent` task, apply, then delete the task, or remove it by hand. The `theme` role clears old upstream files itself when a pin changes.
+Ansible only manages what it mentions: taking a package, file or role out leaves it on the machine. Move a package to `packages_remove`, apply, then empty the list. For anything else, add a `state: absent` task, apply, then delete it. The `theme` role clears old upstream files itself when a pin changes.
 
 ## Making a change
 
-1. Edit the role, or add one and list it in `site.yml`.
-2. Lint: `make lint-yaml lint-ansible`, and `make lint-nix` for `config/home` ([the make targets](../README.md#development)).
-3. Test against the working tree: `make vm-config` on an existing test VM, then `vm/test-vm.sh boot` to look at it ([vm](../vm/README.md)).
-4. Open a PR into `develop` and merge it once lint passes. The full VM test runs when `develop` is released to `main` ([maintenance: Releases](../docs/maintenance.md#releases)).
-5. After the release, run `sudo /opt/llangvilla/config/apply.sh` on the machine.
+1. Edit or add a role (list it in `site.yml`), or a module in `home/`.
+2. `make lint`.
+3. `make vm-config` on an existing test VM, then `vm/test-vm.sh boot` to look.
+4. PR into `develop`; the full VM test runs on the release to `main`.
+5. After the release, `sudo /opt/llangvilla/config/apply.sh`.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
+| Symptom | Fix |
 |---|---|
-| `System upgrade failed` | A pacman problem (mirror, keyring, conflict), or a [news post](https://archlinux.org/news/) that needs a manual step. Fix it with pacman directly, then run `apply.sh` again |
-| `git pull failed` | Local changes or a diverged branch in `/opt/llangvilla`. Inspect with `git -C /opt/llangvilla status`, or apply as is with `--no-pull` |
-| `Check the login user exists` fails | `user_name` doesn't match the installer's `USER_NAME` |
-| `Check Plasma Login Manager is installed` fails | PLM is missing from the base; it comes from `installer/packages.txt` |
-| `Look up the login screen's system user` fails | PLM's system user isn't `plasmalogin`. Find it with `getent passwd \| grep -i login` and set `login_screen_greeter_user` |
-| `Apply the user layer` fails | Read the home-manager error in the output. A file it won't replace: move it aside and re-run. A Nix permission error: check `nix-daemon.socket` is running and `allowed-users` in `/etc/nix/nix.conf` (Arch's default lets every local user in) |
-| `Check out each Colloid theme` fails | GitHub unreachable, or a pinned commit no longer exists upstream. Pick another commit |
-| Stock Plasma after first boot, or `llangvilla-firstboot.service` in `systemctl --failed` | The first run failed. Read `journalctl -u llangvilla-firstboot.service -b`, fix, then reboot to retry |
-| `Another apply.sh is already running` | Another run (the first-boot hook, or another terminal) holds the lock in `/run/llangvilla-apply.lock`. Wait for it, or check with `pgrep -af apply.sh` |
-| SSH times out for a while after many quick connections | The firewall's rate limit (6 new connections in 30 s from one address). Wait half a minute, and reuse connections in scripts: `ControlMaster`/`ControlPersist` in `~/.ssh/config` |
-| A service on the machine isn't reachable from the network | The firewall blocks incoming traffic. Open its port in the role that adds the service (`community.general.ufw`), not by hand |
-| A run hangs | A task restarts the display manager or waits for a desktop session (see [Writing tasks](#writing-tasks)) |
+| `System upgrade failed` | Fix it with pacman (often an [Arch news](https://archlinux.org/news/) step), re-run |
+| `git pull failed` | `git -C /opt/llangvilla status`, or apply as is with `--no-pull` |
+| `Apply the user layer` fails | Read home-manager's error; move a file it won't replace aside |
+| `Another apply.sh is already running` | Wait, or `pgrep -af apply.sh` |
+| SSH times out after many quick connections | The firewall's rate limit (6 in 30 s): wait, or reuse connections |
+| A run hangs | A task restarts the display manager or waits for a session |

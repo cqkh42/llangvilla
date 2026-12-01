@@ -12,8 +12,8 @@
 #   install.sh        optional: if present, it replaces this baked-in copy (vm/test-vm.sh
 #                     uses this so installer changes can be tested without an ISO rebuild)
 #
-# The installer builds a clean base system. Personalisation is the config's job
-# (config/README.md); the only link is the first-boot hook, which clones the repo
+# The installer builds a clean base system. Personalisation is the config's job;
+# the only link is the first-boot hook, which clones the repo
 # and runs config/apply.sh.
 #
 # No `set -e` on purpose: every step that matters is checked, and a failure drops
@@ -32,7 +32,7 @@ CFG=""                        # set once the stick is found
 CHECK_ONLY=0
 
 # ---------------------------------------------------------------- the machine
-# One machine, so its facts are fixed here (docs/decisions.md, 45). The stick's
+# One machine, so its facts are fixed here. The stick's
 # autoinstall.env is sourced after this block, so it can override any of them;
 # vm/test-vm.sh overrides TARGET_DISK, CONFIRM_SECONDS, ON_FAILURE and CONFIG_REPO_URL.
 HOST_NAME=optiplex
@@ -283,7 +283,7 @@ ESP=${PARTS[0]:-}; ROOT=${PARTS[1]:-}
 wipefs -af "$ESP" "$ROOT" >/dev/null
 mkfs.fat -F32 -n EFI "$ESP" >/dev/null || die "mkfs.fat failed."
 
-# btrfs only: the config's snapshots before upgrades need it (docs/decisions.md, 21).
+# btrfs only: the config's snapshots before upgrades need it.
 mkfs.btrfs -f -L archroot "$ROOT" >/dev/null || die "mkfs.btrfs failed."
 mkdir -p /mnt/btrfs-top
 must_mount "$ROOT" /mnt/btrfs-top

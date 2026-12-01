@@ -1,4 +1,4 @@
-# The shell (docs/design.md, "Terminal"): zsh with Starship's prompt, fzf and
+# The shell: zsh with Starship's prompt, fzf and
 # modern command-line tools (eza, bat, fd, ripgrep, zoxide, fastfetch). zsh
 # itself comes from pacman and Ansible's login_shell role makes it the login shell;
 # this module writes its config. bash stays configured the same way as a fallback
