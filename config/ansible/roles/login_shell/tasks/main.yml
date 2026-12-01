@@ -1,0 +1,19 @@
+---
+# Runs after home_manager, so the shell only changes once its config is in place: a
+# failed switch leaves the user on bash, not on a bare zsh that starts its
+# new-user wizard.
+- name: Install zsh
+  community.general.pacman:
+    name: "{{ login_shell_package }}"
+    state: present
+
+# The package's install script adds it to /etc/shells; checked, as chsh-style
+# tools refuse a shell that isn't listed there.
+- name: Check zsh is a listed login shell
+  ansible.builtin.command: grep -qx {{ login_shell_path }} /etc/shells
+  changed_when: false
+
+- name: Make zsh the login user's shell
+  ansible.builtin.user:
+    name: "{{ user_name }}"
+    shell: "{{ login_shell_path }}"

@@ -1,7 +1,7 @@
 ---
 # Apps and tools on top of the base system. The base (desktop, drivers, audio,
-# networking) comes from installer/packages.txt; see config/README.md for which
-# list a package belongs in.
+# networking) comes from installer/packages.txt, which holds only what's needed
+# to boot to a usable desktop.
 packages_install:
   - kate
   - ark
@@ -12,6 +12,10 @@ packages_install:
   - vim
   - htop
   - btop
+  # firmware updates: Discover's tray notifier and installer, through fwupd. Without
+  # packagekit-qt6 it can't see Arch packages, so apply.sh stays the only upgrade path
+  - discover
+  - fwupd
   - man-db
   - man-pages
   # media codecs (GStreamer for KDE apps and Firefox's fallbacks, FFmpeg)
@@ -26,8 +30,5 @@ packages_install:
   - inter-font
   - ttf-jetbrains-mono-nerd
 
-# Packages to take off the machine: taking a name out of packages_install leaves it
-# installed, so move it here instead (config/README.md, Removing things). Removed
-# with its no-longer-needed dependencies; a package something else still needs makes
-# the run fail, which is the point. Empty the list once the machine has applied it.
+# Packages to take off the machine: dropping one from the list above leaves it installed.
 packages_remove: []

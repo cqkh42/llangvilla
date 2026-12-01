@@ -3,21 +3,15 @@ name: VM install test
 # Full end-to-end test of the working tree: build the ISO, install Arch into a
 # QEMU VM from a test stick, check the base system, then apply config/ and check
 # again (vm/test-vm.sh all).
-# Takes about 20 minutes. Runs on every pull request that changes what the machine
-# runs (Dependabot's flake.lock bumps included; Markdown-only changes are not), weekly
-# because Arch is a rolling release and can break the installer without any commit
-# here, and on demand from the Actions tab.
+# Takes about 20 minutes. It gates releases: it runs on every pull request into
+# main (a develop -> main release, whatever it changes) and is a required check
+# there; not on pull requests into develop. Also on demand from the Actions tab,
+# on any branch: on main before a reinstall, since Arch can break the installer
+# without any commit here.
 on:
   pull_request:
-    paths:
-      - installer/**
-      - config/**
-      - vm/**
-      - .github/workflows/vm-test.yml
-      - "!**.md"   # docs-only changes don't change what the machine runs
+    branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: "23 3 * * 1"   # Mondays 03:23 UTC
 
 permissions:
   contents: read
@@ -54,7 +48,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf \
-            mtools dosfstools openssh-client
+            mtools dosfstools fdisk libarchive-tools openssh-client
 
       - name: Build the ISO
         run: installer/build-usb.sh
