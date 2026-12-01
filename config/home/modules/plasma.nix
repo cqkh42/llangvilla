@@ -21,11 +21,9 @@ let
       "org.kde.plasma.notifications"
       "org.kde.plasma.mediacontroller"
       "org.kde.plasma.volume"
+      "org.kde.plasma.networkmanagement" # the machine is on Wi-Fi: signal at a glance
     ];
     hidden = [
-      # The machine is wired: nothing to watch. It pops out when the connection
-      # needs attention.
-      "org.kde.plasma.networkmanagement"
       "org.kde.plasma.clipboard"
       "org.kde.plasma.devicenotifier"
       "org.kde.plasma.bluetooth"
