@@ -1,5 +1,5 @@
 ---
-# Personalises the machine. Run it with config/apply.sh (config/README.md), never
+# Personalises the machine. Run it with config/apply.sh, never
 # directly with ansible-pull: apply.sh is the one entrypoint, at first boot and later.
 # Each role has a tag of its own name, so `apply.sh -- --tags user_avatar` runs one role.
 - name: Personalise the OptiPlex

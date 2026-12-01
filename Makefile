@@ -1,5 +1,5 @@
 # The one place the repo's checks are spelled out: CI (.github/workflows/lint.yml)
-# and the docs run these targets. What each one checks: README.md, Development.
+# and the docs run these targets.
 #
 # The linters are pinned in .github/lint/requirements.txt:
 #   pip install -r .github/lint/requirements.txt
@@ -11,9 +11,9 @@ SHELLCHECK ?= shellcheck
 # path: (not a git reference), so new, untracked files are part of the flake.
 FLAKE := path:$(CURDIR)/config/home
 
-.PHONY: lint lint-shell lint-yaml lint-ansible lint-nix lint-docs fmt-nix vm vm-config
+.PHONY: lint lint-shell lint-yaml lint-ansible lint-nix fmt-nix vm vm-config
 
-lint: lint-shell lint-yaml lint-ansible lint-nix lint-docs
+lint: lint-shell lint-yaml lint-ansible lint-nix
 
 lint-shell:
 	$(SHELLCHECK) installer/*.sh config/*.sh vm/*.sh vm/checks/*.sh .github/scripts/*.sh
@@ -31,9 +31,6 @@ lint-ansible:
 lint-nix:
 	nix flake check '$(FLAKE)'
 	find config/home -name '*.nix' -print0 | xargs -0 nix run '$(FLAKE)#formatter.x86_64-linux' -- --check
-
-lint-docs:
-	.github/scripts/check-links.py
 
 fmt-nix:
 	find config/home -name '*.nix' -print0 | xargs -0 nix run '$(FLAKE)#formatter.x86_64-linux' --

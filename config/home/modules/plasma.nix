@@ -1,4 +1,4 @@
-# The desktop: Colloid dark laid out like macOS (docs/design.md, "The look").
+# The desktop: Colloid dark laid out like macOS.
 # The theme files are installed system-wide by Ansible's theme role; this module
 # only selects them, by the names in ../theme.json (shared with Ansible's
 # login_screen role). overrideConfig: the repo always wins, and changes made in
@@ -9,11 +9,11 @@ let
   # Installed by Ansible's login_screen role as a Plasma wallpaper package.
   wallpaper = "/usr/share/wallpapers/${theme.wallpaper.name}/contents/images/${theme.wallpaper.size}.jpg";
 
-  # The tray's items (decision 34). Shown: what's used from the bar, each still only
+  # The tray's items. Shown: what's used from the bar, each still only
   # when relevant (media while something plays). Hidden: behind the arrow, popping
   # out when they need attention. Off: the rest of Plasma 6.8's defaults, which do
   # nothing on this desktop. Brightness & Color is off because its light/dark switch
-  # has nothing to switch (one Global Theme for both, decision 29); brightness and
+  # has nothing to switch (one Global Theme for both); brightness and
   # Night Light are in System Settings.
   # Weather is a panel widget of its own, beside the clock.
   trayItems = {
@@ -96,7 +96,7 @@ in
     panels = [
       # Top bar: launcher on the left; tray, weather and clock on the right. No menus
       # (apps use their ☰ menus, see apps.nix). Plasma's own translucency, blurred
-      # by KWin (decision 47).
+      # by KWin.
       {
         location = "top";
         height = 28;

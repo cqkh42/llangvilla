@@ -27,9 +27,6 @@ jobs:
       - name: ShellCheck (the pinned one, not the runner's)
         run: make lint-shell SHELLCHECK=~/.local/bin/shellcheck
 
-      - name: Links and anchors in the docs
-        run: make lint-docs
-
   config:
     runs-on: ubuntu-latest
     steps:

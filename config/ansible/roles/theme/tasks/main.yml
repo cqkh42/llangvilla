@@ -11,7 +11,7 @@
     state: present
 
 # Colloid's app icons are pictures on white tiles, and its Dark set reuses the light
-# ones, so they stayed light on the dark dock (decision 29).
+# ones, so they stayed light on the dark dock.
 - name: Install the Papirus icons
   community.general.pacman:
     name: papirus-icon-theme
@@ -91,7 +91,7 @@
 # The Plasma style is copied by a script that also removes stale colour stylesheets
 # from its SVGs (the script says why): without that, the panel, dock and tray stay
 # light under a dark scheme. Colloid's style icons are left out, so the tray uses
-# Papirus's (decision 34). It replaces the whole directory, once per pinned commit
+# Papirus's. It replaces the whole directory, once per pinned commit
 # (the stamp's "no-icons" made it run again when the icons were dropped).
 - name: Install the Colloid Plasma style, without its stale colour stylesheets or icons
   ansible.builtin.script:
@@ -164,7 +164,7 @@
     mode: "0644"
   when: not theme_firefox_stamp.stat.exists
 
-# Phinger cursors (decision 35): built cursors are only in the release archive (the
+# Phinger cursors: built cursors are only in the release archive (the
 # repo holds the SVGs), so it is downloaded, checked against its pinned SHA-256, and
 # only the light (white) variant is unpacked. Once per version, like the others: the
 # old directory goes first, so a cursor upstream dropped doesn't linger.
