@@ -30,7 +30,7 @@ The `Makefile` is the one copy of the checks; CI runs the same targets. Install 
 - **Undo a bad upgrade** soon: only the newest 3 snapshots are kept ([config: Snapshots](config/README.md#snapshots)).
 - **Firmware**: when Discover's tray icon says so, install in Discover (or `sudo fwupdmgr update`), then reboot.
 - **Failing disk** (`plasma-disks` warns, or I/O errors): back up first ([#20](https://github.com/cqkh42/llangvilla/issues/20)), replace the disk, reinstall.
-- **Failed first boot** (`First-boot configuration FAILED` on the console or at SSH login): `journalctl -u llangvilla-firstboot.service -b`, fix, reboot to retry.
+- **Failed first boot** (errors on the console, no reboot, stock Plasma at login): `journalctl -u llangvilla-firstboot.service -b`, fix, reboot to retry.
 - **Refresh the stick** every few months: `installer/build-usb.sh --rebuild installer/autoinstall.env /dev/sdX`.
 
 ## Releases

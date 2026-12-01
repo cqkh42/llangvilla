@@ -45,7 +45,7 @@ Nothing touches the disk before partitioning, so a bad setting, network problem 
 
 ## First-boot hook
 
-The one link to the config. `llangvilla-firstboot.service` runs before the login screen with no time limit (stopping it mid-upgrade could break the system). It clones the repo to `/opt/llangvilla`, retrying for about 5 minutes while the network comes up, and runs `config/apply.sh`. On success it writes `/var/lib/llangvilla/firstboot.done` and reboots once. On failure it leaves a notice on the console (`/etc/issue.d`) and at SSH login (`/etc/motd.d`), the login screen starts anyway, and it runs again on the next boot. SSH and `Ctrl+Alt+F2` work meanwhile: `journalctl -fu llangvilla-firstboot.service`.
+The one link to the config. `llangvilla-firstboot.service` runs before the login screen with no time limit (stopping it mid-upgrade could break the system). It clones the repo to `/opt/llangvilla`, retrying for about 5 minutes while the network comes up, and runs `config/apply.sh`. On success it writes `/var/lib/llangvilla/firstboot.done` and reboots once. On failure there is no reboot, the login screen starts anyway with stock Plasma, and it runs again on the next boot. SSH and `Ctrl+Alt+F2` work meanwhile: `journalctl -fu llangvilla-firstboot.service`.
 
 ## Troubleshooting
 
