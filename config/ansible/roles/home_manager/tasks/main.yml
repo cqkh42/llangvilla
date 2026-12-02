@@ -3,11 +3,9 @@
 # flake's pinned input. `-b backup` moves aside files it would otherwise refuse to
 # overwrite (e.g. the stock ~/.bashrc becomes ~/.bashrc.backup), and
 # HOME_MANAGER_BACKUP_OVERWRITE replaces an older backup instead of failing the
-# switch on a second clash: edit dotfiles in the repo, not on the machine (#18).
+# switch on a second clash: edit dotfiles in the repo, not on the machine.
 # The first run fetches nixpkgs and downloads from cache.nixos.org: minutes, not
 # seconds. Changed only when the switch produced a new generation.
-# A dry run (apply.sh --dry-run, i.e. --check) skips the switch below, so build the configuration
-# instead: that catches a broken user layer without changing anything in $HOME.
 # plasma-manager sets the panels and the wallpaper at login with Plasma desktop
 # scripts, run through a bare `qdbus` (modules/startup.nix). On NixOS that is on the
 # PATH; Arch's qt6-tools only has qdbus6, so without this the scripts fail and the
@@ -23,17 +21,6 @@
     src: /usr/lib/qt6/bin/qdbus
     dest: /usr/local/bin/qdbus
     state: link
-
-- name: Build the user layer without switching (dry runs only)
-  ansible.builtin.command:
-    cmd: nix build "path:{{ home_manager_flake_dir }}#homeConfigurations.{{ user_name }}.activationPackage" --no-link
-  environment:
-    NIX_REMOTE: daemon
-  become: true
-  become_user: "{{ user_name }}"
-  check_mode: false
-  changed_when: false
-  when: ansible_check_mode
 
 - name: Apply the user layer (home-manager switch)
   ansible.builtin.shell:

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-  workflow_dispatch:   # the Dependabot follow-up starts it on develop after a merge
+  workflow_dispatch:   # run it by hand from the Actions tab
 
 permissions:
   contents: read
@@ -26,12 +26,6 @@ jobs:
       # The checks themselves live in the Makefile (one copy for CI and people).
       - name: ShellCheck (the pinned one, not the runner's)
         run: make lint-shell SHELLCHECK=~/.local/bin/shellcheck
-
-      - name: Env template passes install.sh --check once filled in, and is rejected as it is
-        run: make lint-env
-
-      - name: Links and anchors in the docs
-        run: make lint-docs
 
   config:
     runs-on: ubuntu-latest

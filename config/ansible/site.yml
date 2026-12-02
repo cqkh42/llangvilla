@@ -1,5 +1,5 @@
 ---
-# Personalises the machine. Run it with config/apply.sh (config/README.md), never
+# Personalises the machine. Run it with config/apply.sh, never
 # directly with ansible-pull: apply.sh is the one entrypoint, at first boot and later.
 # Each role has a tag of its own name, so `apply.sh -- --tags user_avatar` runs one role.
 - name: Personalise the OptiPlex
@@ -36,15 +36,15 @@
       tags: [firewall]
     - role: theme
       tags: [theme]
-    - role: plasma_widgets
-      tags: [plasma_widgets]
     - role: login_screen
       tags: [login_screen]
     - role: user_avatar
       tags: [user_avatar]
     - role: nix
       tags: [nix]
-    - role: housekeeping   # after nix: its cleanup service uses it
+    - role: housekeeping
       tags: [housekeeping]
-    - role: home_manager   # last: the user layer builds on everything above
+    - role: home_manager   # the user layer builds on everything above
       tags: [home_manager]
+    - role: login_shell    # after home_manager: switch to zsh once its config is there
+      tags: [login_shell]

@@ -11,7 +11,7 @@
     state: present
 
 # Colloid's app icons are pictures on white tiles, and its Dark set reuses the light
-# ones, so they stayed light on the dark dock (decision 29).
+# ones, so they stayed light on the dark dock.
 - name: Install the Papirus icons
   community.general.pacman:
     name: papirus-icon-theme
@@ -91,7 +91,7 @@
 # The Plasma style is copied by a script that also removes stale colour stylesheets
 # from its SVGs (the script says why): without that, the panel, dock and tray stay
 # light under a dark scheme. Colloid's style icons are left out, so the tray uses
-# Papirus's (decision 34). It replaces the whole directory, once per pinned commit
+# Papirus's. It replaces the whole directory, once per pinned commit
 # (the stamp's "no-icons" made it run again when the icons were dropped).
 - name: Install the Colloid Plasma style, without its stale colour stylesheets or icons
   ansible.builtin.script:
@@ -164,7 +164,7 @@
     mode: "0644"
   when: not theme_firefox_stamp.stat.exists
 
-# Phinger cursors (decision 35): built cursors are only in the release archive (the
+# Phinger cursors: built cursors are only in the release archive (the
 # repo holds the SVGs), so it is downloaded, checked against its pinned SHA-256, and
 # only the light (white) variant is unpacked. Once per version, like the others: the
 # old directory goes first, so a cursor upstream dropped doesn't linger.
@@ -245,28 +245,3 @@
     group: root
     mode: "0644"
   loop: [preview.png, fullscreenpreview.jpg]
-
-# Retired: earlier versions installed Colloid's look-and-feel package. Keep this until
-# the machine has applied it once, then delete it (config/README.md, Removing things).
-- name: Remove the Colloid look-and-feel package (no longer installed)
-  ansible.builtin.file:
-    path: /usr/share/plasma/look-and-feel/com.github.vinceliuice.Colloid-dark
-    state: absent
-
-# Retired: earlier versions installed the Colloid icons (Papirus replaced them) and
-# then only its cursors (Phinger replaced them), from a checkout of the Colloid icon
-# repo. Keep this until the machine has applied it once, then delete it
-# (config/README.md, Removing things).
-- name: Remove the Colloid icons, cursors and their checkout (no longer installed)
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /usr/share/icons/Colloid
-    - /usr/share/icons/Colloid-Light
-    - /usr/share/icons/Colloid-Dark
-    - /usr/share/icons/Colloid-cursors
-    - /usr/share/icons/Colloid-dark-cursors
-    - "{{ theme_src_dir }}/colloid-icons"
-    - "{{ theme_stamp_dir }}/colloid-icons-e3a8f89fac888af715233f8f8ef0a5b1e350f0dd"
-    - "{{ theme_stamp_dir }}/colloid-cursors-e3a8f89fac888af715233f8f8ef0a5b1e350f0dd"

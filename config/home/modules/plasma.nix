@@ -1,4 +1,4 @@
-# The desktop: Colloid dark laid out like macOS (docs/design.md, "The look").
+# The desktop: Colloid dark laid out like macOS.
 # The theme files are installed system-wide by Ansible's theme role; this module
 # only selects them, by the names in ../theme.json (shared with Ansible's
 # login_screen role). overrideConfig: the repo always wins, and changes made in
@@ -9,11 +9,11 @@ let
   # Installed by Ansible's login_screen role as a Plasma wallpaper package.
   wallpaper = "/usr/share/wallpapers/${theme.wallpaper.name}/contents/images/${theme.wallpaper.size}.jpg";
 
-  # The tray's items (decision 34). Shown: what's used from the bar, each still only
+  # The tray's items. Shown: what's used from the bar, each still only
   # when relevant (media while something plays). Hidden: behind the arrow, popping
   # out when they need attention. Off: the rest of Plasma 6.8's defaults, which do
   # nothing on this desktop. Brightness & Color is off because its light/dark switch
-  # has nothing to switch (one Global Theme for both, decision 29); brightness and
+  # has nothing to switch (one Global Theme for both); brightness and
   # Night Light are in System Settings.
   # Weather is a panel widget of its own, beside the clock.
   trayItems = {
@@ -21,11 +21,9 @@ let
       "org.kde.plasma.notifications"
       "org.kde.plasma.mediacontroller"
       "org.kde.plasma.volume"
+      "org.kde.plasma.networkmanagement" # the machine is on Wi-Fi: signal at a glance
     ];
     hidden = [
-      # The machine is wired: nothing to watch. It pops out when the connection
-      # needs attention.
-      "org.kde.plasma.networkmanagement"
       "org.kde.plasma.clipboard"
       "org.kde.plasma.devicenotifier"
       "org.kde.plasma.bluetooth"
@@ -42,55 +40,6 @@ let
       "org.kde.plasma.weather"
     ];
   };
-
-  # Panel Colorizer's settings (its globalSettings, as JSON): only what differs from
-  # its defaults, which it merges in. The bar: Colloid's background made invisible,
-  # and the window colour at 20% over a blur in its place (at 45% it looked as solid
-  # as Colloid's). Every icon and label, tray ones too: on hover, a rounded tint of
-  # the accent colour. No shadow or glow on them: a dark shadow doesn't show on a
-  # dark bar, and an accent glow looked backlit.
-  colorizer =
-    let
-      hovered = {
-        enabled = true;
-        backgroundColor = {
-          enabled = true;
-          sourceType = 1; # a colour from the colour scheme
-          systemColor = "highlightColor";
-          systemColorSet = "View";
-          alpha = 0.25;
-        };
-        radius = {
-          enabled = true;
-          corner = {
-            topLeft = 6;
-            topRight = 6;
-            bottomRight = 6;
-            bottomLeft = 6;
-          };
-        };
-      };
-    in
-    {
-      nativePanel.background = {
-        enabled = true;
-        opacity = 0;
-        shadow = false;
-      };
-      panel.normal = {
-        enabled = true;
-        blurBehind = true; # needs its C++ plugin, which the plasma_widgets role builds
-        backgroundColor = {
-          enabled = true;
-          sourceType = 1;
-          systemColor = "backgroundColor";
-          systemColorSet = "Window";
-          alpha = 0.2;
-        };
-      };
-      widgets = { inherit hovered; };
-      trayWidgets = { inherit hovered; };
-    };
 in
 {
   programs.plasma = {
@@ -144,11 +93,12 @@ in
 
     panels = [
       # Top bar: launcher on the left; tray, weather and clock on the right. No menus
-      # (apps use their ☰ menus, see apps.nix). Translucent and blurred, with
-      # an accent tint behind an icon on hover, by Panel Colorizer (decision 34).
+      # (apps use their ☰ menus, see apps.nix). Plasma's own translucency, blurred
+      # by KWin.
       {
         location = "top";
         height = 28;
+        opacity = "translucent";
         widgets = [
           # The Arch logo (from the filesystem package), not Colloid's Apple one:
           # its Plasma style draws start-here-kde as an Apple.
@@ -215,19 +165,6 @@ in
             };
           }
         ];
-        # Panel Colorizer: styles the panel it sits on; hidden, so it takes no space.
-        # Added by script, not listed in `widgets`: plasma-manager installs Nixpkgs'
-        # build of any widget it finds there, which Plasma would load instead of the
-        # plasma_widgets role's (decision 3). Its own panelColorizer module writes an
-        # older version's settings anyway.
-        extraSettings = ''
-          {
-            const colorizer = panel.addWidget("luisbocanegra.panel.colorizer");
-            colorizer.currentConfigGroup = ["General"];
-            colorizer.writeConfig("hideWidget", true);
-            colorizer.writeConfig("globalSettings", ${builtins.toJSON (builtins.toJSON colorizer)});
-          }
-        '';
       }
       # Dock: floating, centred, sized to its icons, moves out of the way of windows.
       {

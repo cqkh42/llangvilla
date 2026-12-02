@@ -1,6 +1,6 @@
 ---
 # Kernel command line for every systemd-boot entry, whoever wrote it. Takes effect
-# from the next boot; apply.sh never reboots (config/README.md, Writing tasks).
+# from the next boot; apply.sh never reboots.
 - name: Find the boot entries
   ansible.builtin.find:
     paths: /boot/loader/entries

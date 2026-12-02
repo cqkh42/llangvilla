@@ -9,7 +9,7 @@
     ./modules/git.nix
     ./modules/gh.nix
     ./modules/shell.nix
-    ./modules/notices.nix
+    ./modules/terminal.nix
   ];
 
   home.username = username;
@@ -25,6 +25,14 @@
   # GUI apps, themes and anything that plugs into Plasma come from pacman
   # (Ansible); Nix supplies dotfiles, settings and command-line tools.
   programs.home-manager.enable = true;
+
+  # Weekly: delete home-manager generations older than 30 days (the user layer can
+  # be rolled back this far), then everything in the Nix store that nothing uses.
+  services.home-manager.autoExpire = {
+    enable = true;
+    frequency = "weekly";
+    store.cleanup = true;
+  };
 
   # Applied by Ansible, not read interactively: keep the run's output short.
   news.display = "silent";
