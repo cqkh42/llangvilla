@@ -10,8 +10,6 @@
         name = "Jack Cooper-McEwan";
         email = "jackcooper93@gmail.com";
       };
-      # Commit messages and rebase lists only; $EDITOR (shell.nix) stays vim.
-      core.editor = "nano";
       init.defaultBranch = "main";
       fetch.prune = true;
       pull.ff = "only";

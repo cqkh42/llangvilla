@@ -11,9 +11,9 @@ let
 in
 {
   home.sessionVariables = {
-    # vim until the editor is chosen (#15). For git, sudoedit and Ctrl+X Ctrl+E.
-    EDITOR = "vim";
-    VISUAL = "vim";
+    # For git, sudoedit and Ctrl+X Ctrl+E. nano comes from pacman.
+    EDITOR = "nano";
+    VISUAL = "nano";
     # Man pages through bat: headings, options and examples in colour.
     MANPAGER = "sh -c 'col -bx | bat --language man --plain'";
     MANROFFOPT = "-c";
