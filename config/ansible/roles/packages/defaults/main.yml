@@ -9,7 +9,6 @@ packages_install:
   - plasma-browser-integration   # Plasma's side of the browser extension
   - spectacle                    # screenshots
   - plasma-systemmonitor
-  - vim
   - htop
   - btop
   # firmware updates: Discover's tray notifier and installer, through fwupd. Without

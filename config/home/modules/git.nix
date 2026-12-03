@@ -1,5 +1,4 @@
-# Git: identity and behaviour. The email is GitHub's noreply address, so no
-# private address sits in this public repo. Anything
+# Git: identity and behaviour. Anything
 # private (a work email for one repo, credential helpers, tokens) goes in
 # ~/.config/git/local, which is untracked and included last so it wins; git
 # skips the include when the file doesn't exist.
@@ -9,9 +8,10 @@
     settings = {
       user = {
         name = "Jack Cooper-McEwan";
-        email = "16924572+cqkh42@users.noreply.github.com";
+        email = "jackcooper93@gmail.com";
       };
       init.defaultBranch = "main";
+      fetch.prune = true;
       pull.ff = "only";
       push.autoSetupRemote = true;
     };

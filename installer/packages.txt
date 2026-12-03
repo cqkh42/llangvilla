@@ -31,6 +31,6 @@ mesa vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver libva-intel-dr
 # --- bluetooth
 bluez bluez-utils
 
-# --- an editor for rescue work before the config (and vim) has run. git comes from
+# --- the editor, for rescue work before the config has run and as $EDITOR after. git comes from
 # install.sh with the first-boot hook; build tools, man pages and reflector from the config.
 nano

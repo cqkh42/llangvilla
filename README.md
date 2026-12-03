@@ -74,5 +74,5 @@ Everything but `/home` comes back from the repo. **Back up `/home` by hand first
 1. Run the VM test on `main` (Actions → **VM install test**): Arch may have broken the installer since the last release.
 2. Build a stick and boot it ([installer](installer/README.md)). It installs, powers off, and on the next boot applies the config and reboots once.
 3. Restore `/home` (without `~/.cache`), then `sudo /opt/llangvilla/config/apply.sh` so home-manager takes its files back.
-4. `gh auth login` (GitHub.com, HTTPS, browser): pushes fail until you do.
+4. Sign in to GitHub in the terminal that opens at login (`gh auth login`; it stops opening once you have): pushes fail until you do.
 5. Check `systemctl --failed` is empty.
