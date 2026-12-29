@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 160" fill="currentColor">
+<!-- The seafront wallpaper from the repo, in one colour. -->
+<circle cx="218" cy="44" r="14"/>
+<g opacity=".35">
+<circle cx="46" cy="36" r="1.8"/>
+<circle cx="98" cy="22" r="1.5"/>
+<circle cx="134" cy="54" r="1.8"/>
+<circle cx="176" cy="26" r="1.8"/>
+<circle cx="268" cy="40" r="1.5"/>
+<circle cx="326" cy="28" r="1.8"/>
+<circle cx="350" cy="62" r="1.5"/>
+</g>
+<path opacity=".3" d="M0 98Q38 80 78 91Q116 74 158 91Q206 86 262 116H0Z"/>
+<path opacity=".55" d="M0 108Q52 97 100 105Q146 100 188 116H0Z"/>
+<path d="M298 60 298 106 322 106Q318 80 298 60Z"/>
+<path opacity=".55" d="M294 70 294 106 277 106Q281 86 294 70Z"/>
+<path d="M266 110H332Q326 123 312 123H284Q271 123 266 110Z"/>
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".3">
+<path d="M0 117H262M336 117H384"/>
+<path d="M40 131H76M128 129H150M196 137H238M342 133H364"/>
+<path d="M88 144H112M258 144H322"/>
+</g>
+</svg>
